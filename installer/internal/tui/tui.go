@@ -119,16 +119,39 @@ type Model struct {
 	picked  *backup
 	// stopSudo detiene el refresco de la contraseña de sudo.
 	stopSudo func()
+
+	// Actualización (nndsk update): de dónde, a qué versión y si se instaló.
+	updater   *installer.Updater
+	updateDir string
+	updateTo  string
+	updated   bool
+	closeLog  func()
 }
 
 // Run abre la interfaz sobre el instalador dado. Escribe un registro completo
 // de lo que hace en StateDir y devuelve ErrIncomplete si algo no se completó.
 func Run(in *installer.Installer) error {
+	model := newModel(in)
+	if model.closeLog != nil {
+		defer model.closeLog()
+	}
+	return model.run()
+}
+
+// newModel prepara la interfaz: registro, progreso y glifos de la terminal.
+func newModel(in *installer.Installer) *Model {
 	buffer := &bytes.Buffer{}
 	logPath, logFile := openLog(in.StateDir)
+	model := &Model{in: in, log: buffer, logPath: logPath, width: 80, height: 24}
 	if logFile != nil {
-		defer logFile.Close()
 		in.Out = io.MultiWriter(buffer, logFile)
+		model.closeLog = func() {
+			logFile.Close()
+			if !model.ran {
+				// Solo se miró: no hace falta guardar un registro.
+				os.Remove(logPath)
+			}
+		}
 	} else {
 		in.Out = buffer
 	}
@@ -137,22 +160,20 @@ func Run(in *installer.Installer) error {
 	if os.Getenv("TERM") == "linux" {
 		useConsoleGlyphs()
 	}
-	model := &Model{in: in, log: buffer, logPath: logPath, width: 80, height: 24,
-		spin: spinner.New(spinner.WithSpinner(spinnerSet), spinner.WithStyle(accentStyle))}
-	_, err := tea.NewProgram(model).Run()
-	model.releaseSudo()
-	if logFile != nil && !model.ran {
-		// Solo se miró: no hace falta guardar un registro.
-		logFile.Close()
-		os.Remove(logPath)
-	}
+	model.spin = spinner.New(spinner.WithSpinner(spinnerSet), spinner.WithStyle(accentStyle))
+	return model
+}
+
+func (m *Model) run() error {
+	_, err := tea.NewProgram(m).Run()
+	m.releaseSudo()
 	if err != nil {
 		return err
 	}
-	if model.failed {
+	if m.failed {
 		return ErrIncomplete
 	}
-	if model.reboot {
+	if m.reboot {
 		// systemctl pasa por logind: la sesión local activa puede reiniciar.
 		if err := exec.Command("systemctl", "reboot").Run(); err != nil {
 			return fmt.Errorf("no se pudo reiniciar (%w); hazlo con: sudo reboot", err)
@@ -184,6 +205,9 @@ func openLog(stateDir string) (string, *os.File) {
 func (m *Model) Init() tea.Cmd {
 	header := "\n" + indentation + accentStyle.Bold(true).Render("nndsk") + "  " +
 		mutedStyle.Render("Perfil de escritorio para CachyOS")
+	if m.updater != nil {
+		return tea.Batch(tea.Println(header+"\n"), m.spin.Tick, m.checkUpdate())
+	}
 	return tea.Batch(tea.Println(header+"\n"), m.spin.Tick, m.load())
 }
 
@@ -235,6 +259,8 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		var cmd tea.Cmd
 		m.spin, cmd = m.spin.Update(msg)
 		return m, cmd
+	case updateCheckMsg:
+		return m.startUpdate(msg)
 	case surveyMsg:
 		m.data = survey(msg)
 		m.screen = screenMenu
@@ -495,7 +521,9 @@ func (m *Model) finishStep(msg stepDoneMsg) (tea.Model, tea.Cmd) {
 	}
 	m.steps[m.current].state = stepRunning
 	m.beginStep()
-	return m, tea.Batch(tea.Println(done), m.steps[m.current].run(m))
+	// En orden: la línea del paso terminado antes que el siguiente, que puede
+	// ceder la terminal (sudo) y dejarla sin imprimir.
+	return m, tea.Sequence(tea.Println(done), m.steps[m.current].run(m))
 }
 
 // stepLine es la línea fija que deja un paso al terminar.
@@ -521,6 +549,14 @@ func (m *Model) stepLine(item step, elapsed time.Duration) string {
 // finalBlock resume la ejecución y dice qué sigue.
 func (m *Model) finalBlock() string {
 	lines := []string{okStyle.Bold(true).Render("Listo") + faintStyle.Render("  "+clock(time.Since(m.runStarted)))}
+	if m.updater != nil {
+		m.updated = true
+		lines = append(lines, mutedStyle.Render("nndsk "+shortVersion(m.updateTo)+" instalado. Ahora se abre nndsk para aplicar los cambios del perfil."))
+		if m.logPath != "" {
+			lines = append(lines, faintStyle.Render("Registro en "+m.tilde(filepath.Dir(m.logPath))))
+		}
+		return block(indentation, lines...)
+	}
 	for _, line := range strings.Split(m.log.String(), "\n") {
 		switch {
 		case strings.HasPrefix(line, "Hyprland recargó"), strings.HasPrefix(line, "Quickshell recargó"),
@@ -762,7 +798,11 @@ func (m *Model) View() string {
 	}
 	switch m.screen {
 	case screenSurvey:
-		return indentation + m.spin.View() + " " + mutedStyle.Render("Revisando el equipo…") + "\n"
+		text := "Revisando el equipo…"
+		if m.updater != nil {
+			text = "Buscando actualizaciones…"
+		}
+		return indentation + m.spin.View() + " " + mutedStyle.Render(text) + "\n"
 	case screenMenu:
 		return m.menuView()
 	case screenRunning:
@@ -985,6 +1025,10 @@ func (m *Model) progressLines(width int) []string {
 	if total > 0 {
 		fraction := float64(done) / float64(total)
 		label := fmt.Sprintf(" %3d %%  %d/%d", int(fraction*100), done, total)
+		if m.in.Progress.IsBytes() {
+			label = fmt.Sprintf(" %3d %%  %s de %s", int(fraction*100),
+				strings.TrimSuffix(megabytes(int64(done)), " MB"), megabytes(int64(total)))
+		}
 		bar := max(10, width-len(label))
 		filled := min(bar, int(fraction*float64(bar)+0.5))
 		lines = append(lines, accentStyle.Render(strings.Repeat(barFull, filled))+

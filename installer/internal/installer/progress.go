@@ -22,6 +22,27 @@ type Progress struct {
 	total int
 	line  string
 	verb  string // qué cuenta el contador ("installing", "Building"…)
+	bytes bool   // el contador son bytes (descargas)
+}
+
+// Bytes fija un contador de bytes (una descarga); total <= 0 si no se conoce.
+func (p *Progress) Bytes(done, total int64) {
+	if p == nil {
+		return
+	}
+	p.mu.Lock()
+	p.done, p.total, p.bytes = int(done), int(max(total, 0)), true
+	p.mu.Unlock()
+}
+
+// IsBytes dice si el contador actual son bytes.
+func (p *Progress) IsBytes() bool {
+	if p == nil {
+		return false
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.bytes
 }
 
 // Snapshot devuelve el estado actual; total 0 significa sin contador.
@@ -40,7 +61,7 @@ func (p *Progress) Reset() {
 		return
 	}
 	p.mu.Lock()
-	p.phase, p.done, p.total, p.line, p.verb = "", 0, 0, "", ""
+	p.phase, p.done, p.total, p.line, p.verb, p.bytes = "", 0, 0, "", "", false
 	p.mu.Unlock()
 }
 
@@ -50,7 +71,7 @@ func (p *Progress) Phase(phase string) {
 		return
 	}
 	p.mu.Lock()
-	p.phase, p.done, p.total, p.line, p.verb = phase, 0, 0, "", ""
+	p.phase, p.done, p.total, p.line, p.verb, p.bytes = phase, 0, 0, "", "", false
 	p.mu.Unlock()
 }
 

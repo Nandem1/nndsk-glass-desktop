@@ -112,51 +112,105 @@ func (u *Updater) Latest() (string, error) {
 	return version, nil
 }
 
-// Download baja el paquete a dir y comprueba su SHA-256 contra SHA256SUMS.
-func (u *Updater) Download(dir string) (string, error) {
+// sums lee de SHA256SUMS la suma esperada del paquete.
+func (u *Updater) expectedSum() (string, error) {
 	sums, err := u.fetch("SHA256SUMS", 64<<10)
 	if err != nil {
 		return "", err
 	}
-	want := ""
 	scanner := bufio.NewScanner(strings.NewReader(string(sums)))
 	for scanner.Scan() {
 		fields := strings.Fields(scanner.Text())
-		if len(fields) == 2 && strings.TrimPrefix(fields[1], "*") == PackageAsset {
-			want = strings.ToLower(fields[0])
+		if len(fields) == 2 && strings.TrimPrefix(fields[1], "*") == PackageAsset && len(fields[0]) == 64 {
+			return strings.ToLower(fields[0]), nil
 		}
 	}
-	if len(want) != 64 {
-		return "", errors.New("SHA256SUMS no trae la suma del paquete")
-	}
-	data, err := u.fetch(PackageAsset, 256<<20)
+	return "", errors.New("SHA256SUMS no trae la suma del paquete")
+}
+
+// Download baja el paquete a dir, avisando el avance (bytes recibidos y
+// totales, -1 si no se conocen), y comprueba su SHA-256 contra SHA256SUMS.
+func (u *Updater) Download(dir string, progress func(done, total int64)) (string, error) {
+	want, err := u.expectedSum()
 	if err != nil {
 		return "", err
 	}
-	sum := sha256.Sum256(data)
-	if hex.EncodeToString(sum[:]) != want {
-		return "", errors.New("el paquete descargado no coincide con su SHA-256: no se instaló nada")
+	request, err := http.NewRequest(http.MethodGet, u.Base+PackageAsset, nil)
+	if err != nil {
+		return "", err
+	}
+	request.Header.Set("User-Agent", "nndsk-update")
+	response, err := u.Client.Do(request)
+	if err != nil {
+		return "", fmt.Errorf("no se pudo descargar el paquete: %w", err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("no se pudo descargar el paquete: %s", response.Status)
 	}
 	path := filepath.Join(dir, PackageAsset)
-	return path, os.WriteFile(path, data, 0o644)
+	file, err := os.Create(path)
+	if err != nil {
+		return "", err
+	}
+	defer file.Close()
+	hash := sha256.New()
+	const limit = 256 << 20
+	var done int64
+	buffer := make([]byte, 64<<10)
+	for {
+		n, readErr := response.Body.Read(buffer)
+		if n > 0 {
+			done += int64(n)
+			if done > limit {
+				return "", errors.New("el paquete es más grande de lo esperado")
+			}
+			hash.Write(buffer[:n])
+			if _, err := file.Write(buffer[:n]); err != nil {
+				return "", err
+			}
+			if progress != nil {
+				progress(done, response.ContentLength)
+			}
+		}
+		if errors.Is(readErr, io.EOF) {
+			break
+		}
+		if readErr != nil {
+			return "", readErr
+		}
+	}
+	if hex.EncodeToString(hash.Sum(nil)) != want {
+		return "", errors.New("el paquete descargado no coincide con su SHA-256: no se instaló nada")
+	}
+	return path, file.Close()
 }
 
-// Update instala la última versión si es más nueva. Devuelve si instaló algo.
-func (u *Updater) Update() (bool, error) {
+// Check compara la versión instalada con la publicada.
+func (u *Updater) Check() (current, latest string, newer bool, err error) {
 	installed := u.Installed()
 	if installed == "" {
-		return false, errors.New("nndsk no está instalado como paquete. Desde el repositorio: git pull, vuelve a compilar y ejecuta ./nndsk")
-	}
-	latest, err := u.Latest()
-	if err != nil {
-		return false, err
+		return "", "", false, errors.New("nndsk no está instalado como paquete. Desde el repositorio: git pull, vuelve a compilar y ejecuta ./nndsk")
 	}
 	// La versión publicada no lleva pkgrel; la instalada sí (…-1).
-	current := installed
+	current = installed
 	if index := strings.LastIndex(current, "-"); index > 0 {
 		current = current[:index]
 	}
-	if u.Compare(current, latest) >= 0 {
+	if latest, err = u.Latest(); err != nil {
+		return current, "", false, err
+	}
+	return current, latest, u.Compare(current, latest) < 0, nil
+}
+
+// Update, en modo texto: instala la última versión si es más nueva. Devuelve
+// si instaló algo. La interfaz hace lo mismo paso a paso (tui.RunUpdate).
+func (u *Updater) Update() (bool, error) {
+	current, latest, newer, err := u.Check()
+	if err != nil {
+		return false, err
+	}
+	if !newer {
 		fmt.Fprintf(u.Out, "nndsk ya está al día (%s).\n", current)
 		return false, nil
 	}
@@ -166,7 +220,7 @@ func (u *Updater) Update() (bool, error) {
 		return false, err
 	}
 	defer os.RemoveAll(dir)
-	path, err := u.Download(dir)
+	path, err := u.Download(dir, nil)
 	if err != nil {
 		return false, err
 	}
@@ -175,4 +229,14 @@ func (u *Updater) Update() (bool, error) {
 		return false, fmt.Errorf("pacman no pudo instalar el paquete: %w", err)
 	}
 	return true, nil
+}
+
+// InstallPackageFile instala un paquete descargado con sudo -n (la interfaz ya
+// pidió la contraseña), con su salida en el registro y el avance en Progress.
+func (in *Installer) InstallPackageFile(path, version string) (string, error) {
+	in.Progress.Phase("Instalando nndsk " + version)
+	if _, err := in.runStreaming(exec.Command("sudo", "-n", "pacman", "-U", "--noconfirm", path)); err != nil {
+		return "", fmt.Errorf("pacman no pudo instalar el paquete: %w", err)
+	}
+	return "", nil
 }

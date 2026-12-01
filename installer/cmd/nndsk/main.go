@@ -130,15 +130,29 @@ func runUpdate() error {
 	if os.Getuid() == 0 {
 		return errors.New("Ejecuta nndsk update desde tu cuenta de usuario.")
 	}
-	updated, err := installer.NewUpdater(os.Stdout).Update()
+	updater := installer.NewUpdater(os.Stdout)
+	if !isTerminal(os.Stdin) || !isTerminal(os.Stdout) {
+		updated, err := updater.Update()
+		if err == nil && updated {
+			fmt.Println("Actualizado. Ejecuta nndsk para aplicar los cambios del perfil.")
+		}
+		return err
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return err
+	}
+	stateRoot := os.Getenv("XDG_STATE_HOME")
+	if stateRoot == "" {
+		stateRoot = filepath.Join(home, ".local/state")
+	}
+	in := &installer.Installer{Home: home, Destination: home, StateDir: filepath.Join(stateRoot, "nndsk-install"),
+		Command: installer.SystemCommand, Out: os.Stdout, Err: os.Stderr}
+	updated, err := tui.RunUpdate(in, updater)
 	if err != nil || !updated {
 		return err
 	}
-	if !isTerminal(os.Stdin) || !isTerminal(os.Stdout) {
-		fmt.Println("Actualizado. Ejecuta nndsk para aplicar los cambios del perfil.")
-		return nil
-	}
-	fmt.Println()
+	// El nndsk nuevo muestra qué cambia en el perfil.
 	return syscall.Exec(installer.SystemCommand, []string{"nndsk"}, os.Environ())
 }
 
