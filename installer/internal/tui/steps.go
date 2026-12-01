@@ -45,7 +45,8 @@ func background(work func() (string, error)) tea.Cmd {
 // keepSudo renueva la contraseña de sudo cada minuto mientras dura la
 // ejecución: compilar Quickshell tarda más que su vigencia (5 minutos).
 func (m *Model) keepSudo() {
-	m.releaseSudo()
+	m.stopKeepalive()
+	m.elevated = true
 	done := make(chan struct{})
 	m.stopSudo = func() { close(done) }
 	go func() {
@@ -62,11 +63,22 @@ func (m *Model) keepSudo() {
 	}()
 }
 
-func (m *Model) releaseSudo() {
+func (m *Model) stopKeepalive() {
 	if m.stopSudo != nil {
 		m.stopSudo()
 		m.stopSudo = nil
 	}
+}
+
+// releaseSudo, al salir: deja de renovar la contraseña y la olvida (sudo -k),
+// para que ningún otro programa use sudo sin pedirla en los minutos que le
+// quedaban. Tras actualizar, el nndsk nuevo la hereda y la olvida él al salir.
+func (m *Model) releaseSudo() {
+	m.stopKeepalive()
+	if m.elevated && !m.handOffSudo {
+		exec.Command("sudo", "-k").Run()
+	}
+	m.elevated = false
 }
 
 // Ejecución de pasos
@@ -164,6 +176,7 @@ func (m *Model) finalBlock() string {
 	lines := []string{okStyle.Bold(true).Render("Listo") + faintStyle.Render("  "+clock(time.Since(m.runStarted)))}
 	if m.updater != nil {
 		m.updated = true
+		m.handOffSudo = true
 		lines = append(lines, mutedStyle.Render("nndsk "+shortVersion(m.updateTo)+" instalado. Ahora se abre nndsk para aplicar los cambios del perfil."))
 		if m.logPath != "" {
 			lines = append(lines, faintStyle.Render("Registro en "+m.tilde(filepath.Dir(m.logPath))))

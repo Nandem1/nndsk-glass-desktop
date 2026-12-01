@@ -119,6 +119,9 @@ type Model struct {
 	picked  *backup
 	// stopSudo detiene el refresco de la contraseña de sudo.
 	stopSudo func()
+	// elevated: esta ejecución validó sudo y lo olvida al salir, salvo con
+	// handOffSudo (el nndsk nuevo tras actualizar, que lo hereda).
+	elevated, handOffSudo bool
 
 	// Actualización (nndsk update): de dónde, a qué versión y si se instaló.
 	updater   *installer.Updater
@@ -133,6 +136,10 @@ type Model struct {
 
 // Run abre la interfaz sobre el instalador dado. Escribe un registro completo
 // de lo que hace en StateDir y devuelve ErrIncomplete si algo no se completó.
+// SudoHandoffEnv avisa al nndsk que sigue a una actualización de que la
+// contraseña de sudo vigente es de esta ejecución: la olvidará al salir.
+const SudoHandoffEnv = "NNDSK_SUDO_HANDOFF"
+
 func Run(in *installer.Installer) error {
 	model := newModel(in)
 	if model.closeLog != nil {
@@ -146,6 +153,10 @@ func newModel(in *installer.Installer) *Model {
 	buffer := &bytes.Buffer{}
 	logPath, logFile := openLog(in.StateDir)
 	model := &Model{in: in, log: buffer, logPath: logPath, width: 80, height: 24}
+	if os.Getenv(SudoHandoffEnv) == "1" {
+		model.elevated = true
+		os.Unsetenv(SudoHandoffEnv)
+	}
 	if logFile != nil {
 		in.Out = io.MultiWriter(buffer, logFile)
 		model.closeLog = func() {

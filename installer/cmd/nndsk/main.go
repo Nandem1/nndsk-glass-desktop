@@ -155,7 +155,7 @@ func runUpdate() error {
 		return err
 	case updated:
 		// El nndsk nuevo muestra qué cambia en el perfil.
-		return syscall.Exec(installer.SystemCommand, []string{"nndsk"}, os.Environ())
+		return syscall.Exec(installer.SystemCommand, []string{"nndsk"}, append(os.Environ(), tui.SudoHandoffEnv+"=1"))
 	case current:
 		// Al día, pero puede quedar algo sin aplicar (por ejemplo, si se salió
 		// del menú tras actualizar): solo entonces se abre el menú.
