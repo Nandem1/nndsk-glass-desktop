@@ -46,6 +46,20 @@ journalctl --user -b -u minimal-desktop-quickshell --no-pager | tail -40
 systemctl --user restart minimal-desktop-quickshell
 ```
 
+Si el registro dice `Failed to create wl_display`, systemd apunta a una pantalla
+que ya no existe (por ejemplo, la de un Hyprland de prueba). Desde una terminal
+de la sesión, devuélvele la de verdad y reinicia el shell:
+
+```bash
+systemctl --user set-environment WAYLAND_DISPLAY="$WAYLAND_DISPLAY" DISPLAY="$DISPLAY"
+dbus-update-activation-environment WAYLAND_DISPLAY DISPLAY
+systemctl --user reset-failed minimal-desktop-quickshell
+systemctl --user restart minimal-desktop-quickshell
+```
+
+Para probar algo en un Hyprland anidado sin tocar la sesión, arráncalo con
+`HYPRLAND_NO_SD_VARS=1`.
+
 ## Deshacer el perfil o la sesión
 
 Cada vez que `nndsk` aplica el perfil o la sesión guarda un respaldo en

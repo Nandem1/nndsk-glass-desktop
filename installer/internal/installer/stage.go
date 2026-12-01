@@ -657,12 +657,10 @@ func (in *Installer) reloadQuickshell(original, applied map[string]*Snapshot) {
 	if in.live() && changedUnder(".config/systemd/user/"+ShellUnit, original, applied) &&
 		exec.Command("systemctl", "--user", "is-active", "--quiet", ShellUnit).Run() == nil {
 		exec.Command("systemctl", "--user", "daemon-reload").Run()
-		if err := exec.Command("systemctl", "--user", "restart", ShellUnit).Run(); err != nil {
-			fmt.Fprintln(in.Err, "AVISO: no se pudo reiniciar el shell: systemctl --user restart "+ShellUnit)
+		if in.restartShell() {
 			return
 		}
-		fmt.Fprintln(in.Out, "Quickshell se reinició con su servicio actualizado.")
-		return
+		// Sin reinicio, al menos el QML nuevo: la recarga de siempre.
 	}
 	if !changedUnder(profile, original, applied) {
 		return
@@ -693,6 +691,50 @@ func (in *Installer) reloadQuickshell(original, applied map[string]*Snapshot) {
 		}
 	}
 	fmt.Fprintln(in.Err, "AVISO: Quickshell no confirmó la recarga. Revisa: journalctl --user -u "+ShellUnit)
+}
+
+// restartShell reinicia el servicio del shell solo si systemd apunta a la
+// pantalla de esta sesión, y comprueba que el shell vuelva: un reinicio que
+// deja la sesión sin barra ni Dock es peor que no reiniciar.
+func (in *Installer) restartShell() bool {
+	wayland, display := os.Getenv("WAYLAND_DISPLAY"), os.Getenv("DISPLAY")
+	environment, _ := exec.Command("systemctl", "--user", "show-environment").Output()
+	values := map[string]string{}
+	for _, line := range strings.Split(string(environment), "\n") {
+		if key, value, ok := strings.Cut(line, "="); ok {
+			values[key] = value
+		}
+	}
+	if wayland != "" && values["WAYLAND_DISPLAY"] != wayland {
+		fix := "systemctl --user set-environment WAYLAND_DISPLAY=" + wayland
+		if display != "" {
+			fix += " DISPLAY=" + display
+		}
+		fmt.Fprintf(in.Err, "AVISO: systemd apunta a otra pantalla (%s, esta sesión usa %s); el shell no se reinició. "+
+			"Para corregirlo: %s && systemctl --user restart %s\n", values["WAYLAND_DISPLAY"], wayland, fix, ShellUnit)
+		return false
+	}
+	since := fmt.Sprintf("@%d", time.Now().Unix())
+	if err := exec.Command("systemctl", "--user", "restart", ShellUnit).Run(); err != nil {
+		fmt.Fprintln(in.Err, "AVISO: no se pudo reiniciar el shell: systemctl --user restart "+ShellUnit)
+		return false
+	}
+	for wait := 0; wait < 16; wait++ {
+		time.Sleep(500 * time.Millisecond)
+		restarts, _ := exec.Command("systemctl", "--user", "show", "-p", "NRestarts", "--value", ShellUnit).Output()
+		if strings.TrimSpace(string(restarts)) != "0" {
+			break // falló y systemd lo está reintentando
+		}
+		log, _ := exec.Command("journalctl", "--user", "-u", ShellUnit, "--since", since, "-o", "cat", "--no-pager").Output()
+		if bytes.Contains(log, []byte("Configuration Loaded")) &&
+			exec.Command("systemctl", "--user", "is-active", "--quiet", ShellUnit).Run() == nil {
+			fmt.Fprintln(in.Out, "Quickshell se reinició con su servicio actualizado.")
+			return true
+		}
+	}
+	fmt.Fprintln(in.Err, "AVISO: el shell no volvió tras reiniciarlo. Revisa: journalctl --user -u "+ShellUnit+
+		" (y docs/RECOVERY.md, «La barra, el Dock o los paneles no aparecen»).")
+	return true
 }
 
 // reloadHyprland pide a Hyprland que relea sus módulos, sin reconfigurar los monitores.
