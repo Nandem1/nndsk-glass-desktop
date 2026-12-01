@@ -43,7 +43,9 @@ type icon struct {
 	damage    damage.Damage
 	name      string
 	item      *item
-	pending   bool // hay una captura programada
+	pid       uint32 // proceso dueño (_NET_WM_PID)
+	wine      bool   // el dueño es Wine: el nombre sale de la ventana de la app
+	pending   bool   // hay una captura programada
 	hidden    bool
 	// direct: la ventana escucha clics (como las de Wine) y se le envían
 	// directamente; si no (GTK), se inyectan con XTest, que necesita el puntero
@@ -70,6 +72,7 @@ type Proxy struct {
 	presses  chan click // segunda fase del clic, cuando X ya sabe qué hay bajo el puntero
 	captures chan xproto.Window
 	restores chan xproto.Window
+	titles   chan xproto.Window
 	watcher  chan struct{}
 }
 
@@ -100,12 +103,12 @@ func Run(log io.Writer) error {
 		atoms:    map[string]xproto.Atom{}, icons: map[xproto.Window]*icon{}, log: log,
 		verbose: os.Getenv("NNDSK_TRAY_DEBUG") == "1",
 		clicks:  make(chan click, 16), presses: make(chan click, 16), captures: make(chan xproto.Window, 64),
-		restores: make(chan xproto.Window, 16), watcher: make(chan struct{}, 1),
+		restores: make(chan xproto.Window, 16), titles: make(chan xproto.Window, 16), watcher: make(chan struct{}, 1),
 	}
 	for _, name := range []string{
 		fmt.Sprintf("_NET_SYSTEM_TRAY_S%d", x.DefaultScreen), "_NET_SYSTEM_TRAY_OPCODE",
 		"_NET_SYSTEM_TRAY_ORIENTATION", "_NET_SYSTEM_TRAY_VISUAL", "MANAGER", "_XEMBED",
-		"_XEMBED_INFO", "_NET_WM_PID", "WM_CLASS",
+		"_XEMBED_INFO", "_NET_WM_PID", "WM_CLASS", "_NET_WM_NAME", "UTF8_STRING",
 	} {
 		reply, err := xproto.InternAtom(x, false, uint16(len(name)), name).Reply()
 		if err != nil {
@@ -180,7 +183,7 @@ func (p *Proxy) claim() error {
 
 func (p *Proxy) debug(format string, args ...any) {
 	if p.verbose {
-		fmt.Fprintf(p.log, "[debug] "+format+"\n", args...)
+		fmt.Fprintf(p.log, "[debug %s] "+format+"\n", append([]any{time.Now().Format("15:04:05.000")}, args...)...)
 	}
 }
 
@@ -229,6 +232,10 @@ func (p *Proxy) loop() error {
 			if icon := p.icons[window]; icon != nil {
 				icon.pending = false
 				p.capture(icon)
+			}
+		case window := <-p.titles:
+			if icon := p.icons[window]; icon != nil {
+				p.refreshTitle(icon)
 			}
 		case window := <-p.restores:
 			if icon := p.icons[window]; icon != nil {
@@ -305,7 +312,12 @@ func (p *Proxy) dock(window xproto.Window) {
 		[5]uint32{uint32(xproto.TimeCurrentTime), xembedEmbeddedNotify, 0, uint32(container), 0})
 	xproto.MapWindow(p.x, container)
 
-	icon := &icon{window: window, container: container, name: p.appNameOf(window), direct: p.wantsButtons(window, 4)}
+	icon := &icon{window: window, container: container, direct: p.wantsButtons(window, 4)}
+	icon.name, icon.pid = p.appNameOf(window)
+	_, icon.wine = environValue(icon.pid, "WINEPREFIX")
+	if title := wineAppTitle(icon.pid); title != "" {
+		icon.name = title
+	}
 	if icon.damage, err = damage.NewDamageId(p.x); err == nil {
 		damage.Create(p.x, icon.damage, xproto.Drawable(window), damage.ReportLevelNonEmpty)
 	}
@@ -319,6 +331,9 @@ func (p *Proxy) dock(window xproto.Window) {
 	fmt.Fprintf(p.log, "Icono acoplado: %s (ventana 0x%x)\n", icon.name, window)
 	p.debug("%s: clics %s", icon.name, map[bool]string{true: "directos", false: "con XTest"}[icon.direct])
 	time.AfterFunc(80*time.Millisecond, func() { p.captures <- window })
+	if icon.wine {
+		time.AfterFunc(2*time.Second, func() { p.titles <- window })
+	}
 }
 
 // applyMapped sigue _XEMBED_INFO: la app decide si su icono se ve.
@@ -394,8 +409,25 @@ func (p *Proxy) capture(icon *icon) {
 	p.debug("%s: imagen %dx%d profundidad %d (icono %d), %d bytes", icon.name, geometry.Width, geometry.Height, image.Depth, depth, len(image.Data))
 	if pixels, visible := pixmapFromImage(image.Data, int(geometry.Width), int(geometry.Height),
 		depth, p.lsbFirst); visible {
-		icon.item.setIcon(pixels)
+		icon.item.setIcon(cropToContent(pixels))
 	}
+}
+
+// refreshTitle sigue el nombre de una app de Wine: su icono suele llegar antes
+// que su ventana principal, y el título cambia («Battle.net Login» y luego
+// «Battle.net»). Se revisa cada 5 s mientras el icono exista: un solo ciclo
+// por icono, que se corta cuando se retira (el canal ya no lo encuentra).
+func (p *Proxy) refreshTitle(icon *icon) {
+	if !icon.wine {
+		return
+	}
+	if title := wineAppTitle(icon.pid); title != "" && title != icon.name {
+		p.debug("nombre de la app: %s -> %s", icon.name, title)
+		icon.name = title
+		icon.item.setTitle(title)
+	}
+	window := icon.window
+	time.AfterFunc(5*time.Second, func() { p.titles <- window })
 }
 
 // click lleva el contenedor bajo el cursor y mueve allí el puntero de X; el
@@ -499,8 +531,9 @@ func (p *Proxy) move(window xproto.Window, x, y int) {
 		[]uint32{uint32(int32(x)), uint32(int32(y))})
 }
 
-// appNameOf: el nombre de la app, por su proceso (_NET_WM_PID) o su WM_CLASS.
-func (p *Proxy) appNameOf(window xproto.Window) string {
+// appNameOf: el nombre de la app, por el título de la ventana, su proceso
+// (_NET_WM_PID) o su WM_CLASS; y el proceso.
+func (p *Proxy) appNameOf(window xproto.Window) (string, uint32) {
 	class := ""
 	if reply, err := xproto.GetProperty(p.x, false, window, xproto.AtomWmClass, xproto.AtomString, 0, 64).Reply(); err == nil {
 		if parts := strings.Split(strings.TrimRight(string(reply.Value), "\x00"), "\x00"); len(parts) == 2 {
@@ -508,12 +541,27 @@ func (p *Proxy) appNameOf(window xproto.Window) string {
 		}
 	}
 	var cmdline []byte
+	var pid uint32
 	if reply, err := xproto.GetProperty(p.x, false, window, p.atoms["_NET_WM_PID"], xproto.AtomCardinal, 0, 1).Reply(); err == nil &&
 		len(reply.Value) >= 4 {
-		pid := binary.LittleEndian.Uint32(reply.Value)
+		pid = binary.LittleEndian.Uint32(reply.Value)
 		cmdline, _ = os.ReadFile(fmt.Sprintf("/proc/%d/cmdline", pid))
 	}
-	return appName(cmdline, class)
+	title := p.windowName(window)
+	p.debug("0x%x: título %q, clase %q, proceso %q", window, title, class,
+		strings.ReplaceAll(strings.TrimRight(string(cmdline), "\x00"), "\x00", " "))
+	return iconTitle(title, cmdline, class), pid
+}
+
+// windowName lee _NET_WM_NAME (UTF-8) o, si falta, WM_NAME.
+func (p *Proxy) windowName(window xproto.Window) string {
+	for _, atom := range []xproto.Atom{p.atoms["_NET_WM_NAME"], xproto.AtomWmName} {
+		if reply, err := xproto.GetProperty(p.x, false, window, atom, xproto.GetPropertyTypeAny, 0, 256).Reply(); err == nil &&
+			len(reply.Value) > 0 {
+			return string(reply.Value)
+		}
+	}
+	return ""
 }
 
 // watchWatcher avisa cuando la barra (StatusNotifierWatcher) aparece de nuevo,

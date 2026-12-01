@@ -47,6 +47,48 @@ func pixmapFromImage(data []byte, width, height int, depth byte, lsbFirst bool) 
 	return Pixmap{Width: int32(width), Height: int32(height), Data: out}, visible
 }
 
+// cropToContent recorta el icono a la zona con dibujo y la centra en un
+// cuadrado: Wine dibuja su icono pequeño (16×16) en una esquina de la ventana
+// de 32×32, y sin recortar quedaría diminuto y desplazado en la barra.
+func cropToContent(p Pixmap) Pixmap {
+	width, height := int(p.Width), int(p.Height)
+	left, top, right, bottom := width, height, -1, -1
+	for y := 0; y < height; y++ {
+		for x := 0; x < width; x++ {
+			if p.Data[(y*width+x)*4] > 8 { // alfa: casi transparente no cuenta
+				left, right = min(left, x), max(right, x)
+				top, bottom = min(top, y), max(bottom, y)
+			}
+		}
+	}
+	if right < 0 {
+		return p
+	}
+	contentWidth, contentHeight := right-left+1, bottom-top+1
+	side := max(contentWidth, contentHeight)
+	if side == width && side == height {
+		return p
+	}
+	out := make([]byte, side*side*4)
+	offsetX, offsetY := (side-contentWidth)/2, (side-contentHeight)/2
+	for y := 0; y < contentHeight; y++ {
+		from := ((top+y)*width + left) * 4
+		to := ((offsetY+y)*side + offsetX) * 4
+		copy(out[to:to+contentWidth*4], p.Data[from:from+contentWidth*4])
+	}
+	return Pixmap{Width: int32(side), Height: int32(side), Data: out}
+}
+
+// iconTitle elige el nombre visible del icono: el título de su ventana (Wine
+// pone ahí el texto de ayuda de la app), o si no, el de su proceso. En Wine el
+// proceso es explorer.exe, que no dice nada de la app.
+func iconTitle(windowName string, cmdline []byte, class string) string {
+	if name := strings.TrimSpace(windowName); name != "" {
+		return name
+	}
+	return appName(cmdline, class)
+}
+
 // appName saca el nombre de la app del proceso dueño del icono. Wine deja en
 // argv[0] la ruta de Windows del programa («C:\…\Battle.net.exe»).
 func appName(cmdline []byte, class string) string {

@@ -560,7 +560,7 @@ func (m *Model) finalBlock() string {
 	for _, line := range strings.Split(m.log.String(), "\n") {
 		switch {
 		case strings.HasPrefix(line, "Hyprland recargó"), strings.HasPrefix(line, "Quickshell recargó"),
-			strings.HasPrefix(line, "Quickshell se reinició"):
+			strings.HasPrefix(line, "Quickshell se reinició"), strings.HasPrefix(line, "La bandeja de X11"):
 			lines = append(lines, mutedStyle.Render(line))
 		case strings.HasPrefix(line, "AVISO"):
 			lines = append(lines, warnStyle.Render(line))

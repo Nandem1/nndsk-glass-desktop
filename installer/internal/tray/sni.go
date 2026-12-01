@@ -145,6 +145,13 @@ func (it *item) setIcon(pixmap Pixmap) {
 	it.conn.Emit(sniPath, sniInterface+".NewIcon")
 }
 
+func (it *item) setTitle(title string) {
+	it.props.SetMust(sniInterface, "Title", title)
+	it.props.SetMust(sniInterface, "ToolTip", toolTip{Pixmaps: []Pixmap{}, Title: title})
+	it.conn.Emit(sniPath, sniInterface+".NewTitle")
+	it.conn.Emit(sniPath, sniInterface+".NewToolTip")
+}
+
 func (it *item) setStatus(status string) {
 	it.props.SetMust(sniInterface, "Status", status)
 	it.conn.Emit(sniPath, sniInterface+".NewStatus", status)

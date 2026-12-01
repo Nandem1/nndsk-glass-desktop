@@ -57,3 +57,39 @@ func TestAppNameAndID(t *testing.T) {
 		t.Errorf("itemID vacío = %q", got)
 	}
 }
+
+func TestCropToContent(t *testing.T) {
+	// Un icono de 2×2 opaco en la esquina de una ventana de 4×4.
+	p := Pixmap{Width: 4, Height: 4, Data: make([]byte, 64)}
+	for _, xy := range [][2]int{{0, 0}, {1, 0}, {0, 1}, {1, 1}} {
+		i := (xy[1]*4 + xy[0]) * 4
+		copy(p.Data[i:i+4], []byte{0xff, 0x11, 0x22, 0x33})
+	}
+	got := cropToContent(p)
+	if got.Width != 2 || got.Height != 2 || got.Data[0] != 0xff || got.Data[12] != 0xff {
+		t.Fatalf("recorte %dx%d %x", got.Width, got.Height, got.Data)
+	}
+	// Uno más ancho que alto queda centrado en un cuadrado.
+	q := Pixmap{Width: 4, Height: 4, Data: make([]byte, 64)}
+	for _, x := range []int{0, 1, 2} {
+		copy(q.Data[(1*4+x)*4:], []byte{0xff, 1, 2, 3})
+	}
+	got = cropToContent(q)
+	if got.Width != 3 || got.Height != 3 || got.Data[(1*3+0)*4] != 0xff || got.Data[0] != 0 {
+		t.Fatalf("centrado %dx%d %x", got.Width, got.Height, got.Data)
+	}
+	// Todo transparente o ya lleno: sin cambios.
+	if empty := cropToContent(Pixmap{Width: 2, Height: 2, Data: make([]byte, 16)}); empty.Width != 2 {
+		t.Error("cambió un icono vacío")
+	}
+}
+
+func TestIconTitle(t *testing.T) {
+	wine := []byte("C:\\windows\\system32\\explorer.exe\x00")
+	if got := iconTitle("Battle.net", wine, "explorer.exe"); got != "Battle.net" {
+		t.Errorf("con título: %q", got)
+	}
+	if got := iconTitle("  ", []byte("C:\\Juegos\\Launcher.exe\x00"), ""); got != "Launcher" {
+		t.Errorf("sin título: %q", got)
+	}
+}

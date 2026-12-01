@@ -633,9 +633,31 @@ func (in *Installer) CheckSessionReady() error {
 
 func (in *Installer) reloadUserUnits(stage string) error {
 	if stage == "session" && in.live() {
-		return exec.Command("systemctl", "--user", "daemon-reload").Run()
+		if err := exec.Command("systemctl", "--user", "daemon-reload").Run(); err != nil {
+			return err
+		}
+		in.startTray()
 	}
 	return nil
+}
+
+// startTray arranca la bandeja de X11 en la sesión en curso: no reemplaza
+// nada que esté corriendo (si otra bandeja tiene X11, se aparta sola), así que
+// no hace falta esperar al próximo inicio de sesión.
+func (in *Installer) startTray() {
+	if os.Getenv("WAYLAND_DISPLAY") == "" {
+		return
+	}
+	if _, err := os.Stat(SystemCommand); err != nil {
+		return
+	}
+	if exec.Command("systemctl", "--user", "is-enabled", "--quiet", TrayUnit).Run() != nil ||
+		exec.Command("systemctl", "--user", "is-active", "--quiet", TrayUnit).Run() == nil {
+		return
+	}
+	if exec.Command("systemctl", "--user", "start", TrayUnit).Run() == nil {
+		fmt.Fprintln(in.Out, "La bandeja de X11 está en marcha: abre de nuevo las apps de Wine para ver su icono en la barra.")
+	}
 }
 
 func changedUnder(prefix string, original, applied map[string]*Snapshot) bool {
