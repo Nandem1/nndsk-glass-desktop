@@ -127,6 +127,16 @@ Las ancladas por defecto están en `[dock] pinned` de `.chezmoidata.toml`: Nauti
 
 Se probó en Hyprland anidado con un bus D-Bus y un `XDG_STATE_HOME` propios. Se comprobaron la lista de apps y ventanas, el clic, anclar y quitar (con `dock.json` escrito), el menú y la zona reservada: las ventanas terminan en y=407 y el Dock empieza en y=436. El arrastre entre Spotlight y el Dock cruza dos superficies de Wayland y no se pudo probar sin un puntero real. El clic derecho en Spotlight es la vía segura.
 
+## Iconos de bandeja de X11 (Wine)
+
+Wine (Battle.net, launchers de juegos) y algunas apps antiguas anuncian su icono con el protocolo de bandeja de X11 (XEmbed), que la barra no habla: sin quien lo reciba, Wine lo dibuja en una ventanita suelta. `nndsk tray` (servicio de usuario `nndsk-tray`, propio, en Go y sin dependencias de KDE) hace de puente:
+
+- **Recibe el icono:** ocupa la bandeja del sistema de XWayland (`_NET_SYSTEM_TRAY_S0`, con un visual de 32 bits para la transparencia), acopla cada icono en un contenedor propio fuera de la pantalla y lee su imagen del pixmap del contenedor (XWayland lo redirige; en un X sin compositor lo redirige él), siguiendo los cambios con Damage.
+- **Lo publica:** cada icono es un StatusNotifierItem en su propia conexión a D-Bus, con su imagen, el nombre de la app (de su proceso: «Battle.net») y el Id `nndsk-xembed-…`. Al cerrar la app, la conexión se cierra y el icono desaparece de la barra.
+- **Entrega los clics:** el clic derecho sobre estos iconos (en `Tray.qml`) abre el menú propio de la app. A las ventanas que escuchan clics, como las de Wine, se los envía directamente; a las que no (GTK), con XTest, con el contenedor bajo el cursor (que pide a Hyprland). Las apps abren su menú donde está el puntero.
+
+Se probó de punta a punta en Xvfb, sin pantalla, con una barra simulada: una app como Wine (imagen exacta, clic izquierdo, derecho y rueda, y retirada al cerrar) y una app GTK (clics con XTest). La prueba como Wine corre en cada cambio en GitHub. `NNDSK_TRAY_DEBUG=1` registra cada captura y cada cambio de estado. Limitación: con escala de pantalla distinta de 1, la posición de los menús puede no coincidir con el cursor.
+
 ## Bloqueo y login
 
 El bloqueo (`LockScreen.qml`) y el login (`greeter.qml`) comparten diseño, como en macOS. Muestran el fondo desenfocado con la hora grande y la fecha en español (`LockBackdrop.qml`) y una tarjeta de vidrio con avatar (`~/.face` o la inicial), nombre y una cápsula de contraseña que se sacude al rechazarla (`AuthCard.qml`).

@@ -15,7 +15,7 @@ jobs:
     container: archlinux:latest
     steps:
       - name: Herramientas
-        run: pacman -Syu --noconfirm --needed git go chezmoi dbus dconf
+        run: pacman -Syu --noconfirm --needed git go chezmoi dbus dconf xorg-server-xvfb
       - uses: actions/checkout@v5
       - name: Formato, vet y pruebas
         working-directory: installer
@@ -24,3 +24,9 @@ jobs:
           if [ -n "$unformatted" ]; then echo "Sin gofmt: $unformatted"; exit 1; fi
           go vet ./...
           go test ./...
+      - name: Bandeja de X11 de punta a punta (Xvfb)
+        working-directory: installer
+        run: |
+          Xvfb :97 -screen 0 1280x720x24 -nolisten tcp &
+          sleep 1
+          NNDSK_TRAY_TEST_DISPLAY=:97 dbus-run-session -- go test -count=1 -v ./internal/tray -run Integration

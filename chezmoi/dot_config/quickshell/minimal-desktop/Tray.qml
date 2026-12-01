@@ -20,6 +20,8 @@ Row {
         delegate: Item {
             id: button
             required property SystemTrayItem modelData
+            // Viene de la bandeja de X11 (nndsk tray): Wine y apps antiguas.
+            readonly property bool fromX11: modelData.id.startsWith("nndsk-xembed-")
 
             visible: modelData.status !== Status.Passive
             width: 24
@@ -52,6 +54,10 @@ Row {
                 onTapped: {
                     if (button.modelData.hasMenu)
                         tray.requestMenu(button)
+                    else if (button.fromX11)
+                        // Iconos de X11 (Wine): la app abre su propio menú
+                        // (nndsk tray lo recibe como clic derecho).
+                        button.modelData.secondaryActivate()
                 }
             }
 

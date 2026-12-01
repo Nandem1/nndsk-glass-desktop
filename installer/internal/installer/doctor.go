@@ -81,13 +81,23 @@ func (in *Installer) Doctor() []Check {
 	}
 
 	var stopped []string
-	for _, unit := range append(append([]string{}, SessionUnits...), ProfileUnits...) {
-		if exec.Command("systemctl", "--user", "is-active", "--quiet", unit).Run() != nil {
-			stopped = append(stopped, strings.TrimSuffix(unit, ".service"))
+	units := append(append([]string{}, SessionUnits...), ProfileUnits...)
+	running := 0
+	for _, unit := range units {
+		if exec.Command("systemctl", "--user", "is-active", "--quiet", unit).Run() == nil {
+			running++
+			continue
 		}
+		// La bandeja de X11 solo arranca con el nndsk del paquete: sin él, no es un fallo.
+		if unit == TrayUnit {
+			if _, err := os.Stat(SystemCommand); err != nil {
+				continue
+			}
+		}
+		stopped = append(stopped, strings.TrimSuffix(unit, ".service"))
 	}
 	if len(stopped) == 0 {
-		checks = append(checks, Check{Name: "Servicios", OK: true, Detail: "las 5 unidades de la sesión en marcha"})
+		checks = append(checks, Check{Name: "Servicios", OK: true, Detail: fmt.Sprintf("las %d unidades de la sesión en marcha", running)})
 	} else {
 		checks = append(checks, Check{Name: "Servicios", Detail: "detenidos: " + strings.Join(stopped, ", "),
 			Hint: "journalctl --user -b -u " + stopped[0]})

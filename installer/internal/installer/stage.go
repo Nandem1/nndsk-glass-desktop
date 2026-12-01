@@ -21,6 +21,7 @@ const (
 	ProfileTypes = FileTypes + ",dirs"
 	SystemUnits  = "/usr/lib/systemd/user"
 	ShellUnit    = "minimal-desktop-quickshell.service"
+	TrayUnit     = "nndsk-tray.service" // iconos de X11 (Wine) en la barra
 	Wants        = ".config/systemd/user/graphical-session.target.wants"
 )
 
@@ -28,7 +29,7 @@ const (
 // que chezmoi instala en ~/.config/systemd/user.
 var (
 	SessionUnits = []string{"hyprpolkitagent.service", "hyprpaper.service", "hypridle.service"}
-	ProfileUnits = []string{ShellUnit, "nndsk-clipboard.service"}
+	ProfileUnits = []string{ShellUnit, "nndsk-clipboard.service", TrayUnit}
 )
 
 // Installer reúne dónde está el perfil, a dónde se aplica y dónde se escribe.

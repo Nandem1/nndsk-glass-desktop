@@ -1,0 +1,17 @@
+[Unit]
+Description=Iconos de bandeja de X11 (Wine, apps antiguas) en la barra de nndsk
+PartOf=graphical-session.target
+After=graphical-session.target minimal-desktop-quickshell.service
+ConditionEnvironment=DISPLAY
+# Lo ejecuta el nndsk del paquete; con el del repositorio no se arranca.
+ConditionPathExists=/usr/bin/nndsk
+
+[Service]
+Type=exec
+ExecStart=/usr/bin/nndsk tray
+Restart=on-failure
+RestartSec=3s
+Slice=session.slice
+
+[Install]
+WantedBy=graphical-session.target

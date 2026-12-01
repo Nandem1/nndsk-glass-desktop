@@ -12,6 +12,7 @@ import (
 	"syscall"
 
 	"minimal-desktop/installer/internal/installer"
+	"minimal-desktop/installer/internal/tray"
 	"minimal-desktop/installer/internal/tui"
 )
 
@@ -167,6 +168,16 @@ func run() error {
 	}
 	if len(args) > 0 && args[0] == "update" {
 		return runUpdate()
+	}
+	if len(args) > 0 && args[0] == "tray" {
+		// La bandeja de X11 (Wine, apps antiguas) en la barra; la arranca el
+		// servicio de usuario nndsk-tray.
+		err := tray.Run(os.Stdout)
+		if errors.Is(err, tray.ErrTrayTaken) {
+			fmt.Println(err.Error() + ": no se reemplaza.")
+			return nil
+		}
+		return err
 	}
 	doctor := len(args) > 0 && args[0] == "doctor"
 	if doctor {
