@@ -19,11 +19,12 @@ type updateCheckMsg struct {
 
 // RunUpdate actualiza nndsk con la misma interfaz que "Instalar todo":
 // descarga con su barra y verificación, contraseña, instalación con pacman en
-// segundo plano. Devuelve si instaló una versión nueva.
-func RunUpdate(in *installer.Installer, updater *installer.Updater) (bool, error) {
+// segundo plano. Devuelve si instaló una versión nueva y si nndsk ya estaba
+// al día (entonces aún puede haber cambios del perfil sin aplicar).
+func RunUpdate(in *installer.Installer, updater *installer.Updater) (updated, current bool, err error) {
 	dir, err := os.MkdirTemp("", "nndsk-update-")
 	if err != nil {
-		return false, err
+		return false, false, err
 	}
 	defer os.RemoveAll(dir)
 	model := newModel(in)
@@ -32,7 +33,19 @@ func RunUpdate(in *installer.Installer, updater *installer.Updater) (bool, error
 	}
 	model.updater, model.updateDir = updater, dir
 	err = model.run()
-	return model.updated, err
+	return model.updated, model.upToDate, err
+}
+
+// RunPending abre la interfaz solo si hay algo por instalar o aplicar; si no,
+// termina sin mostrar nada. Sigue a «nndsk está al día» de nndsk update, que
+// ya mostró la cabecera.
+func RunPending(in *installer.Installer) error {
+	model := newModel(in)
+	if model.closeLog != nil {
+		defer model.closeLog()
+	}
+	model.onlyPending = true
+	return model.run()
 }
 
 func (m *Model) checkUpdate() tea.Cmd {
@@ -53,6 +66,7 @@ func (m *Model) startUpdate(msg updateCheckMsg) (tea.Model, tea.Cmd) {
 		return m.quit(block(indentation, lines...), "")
 	}
 	if !msg.newer {
+		m.upToDate = true
 		return m.quit(indentation+markOK+" "+textStyle.Render("nndsk está al día")+faintStyle.Render("  "+msg.current), "")
 	}
 	latest := msg.latest

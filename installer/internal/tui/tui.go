@@ -125,7 +125,10 @@ type Model struct {
 	updateDir string
 	updateTo  string
 	updated   bool
-	closeLog  func()
+	upToDate  bool // nndsk update: el paquete ya era la última versión
+
+	onlyPending bool // RunPending: sin cabecera, y salir si no hay nada pendiente
+	closeLog    func()
 }
 
 // Run abre la interfaz sobre el instalador dado. Escribe un registro completo
@@ -208,6 +211,9 @@ func (m *Model) Init() tea.Cmd {
 	if m.updater != nil {
 		return tea.Batch(tea.Println(header+"\n"), m.spin.Tick, m.checkUpdate())
 	}
+	if m.onlyPending {
+		return tea.Batch(m.spin.Tick, m.load())
+	}
 	return tea.Batch(tea.Println(header+"\n"), m.spin.Tick, m.load())
 }
 
@@ -263,6 +269,9 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.startUpdate(msg)
 	case surveyMsg:
 		m.data = survey(msg)
+		if m.onlyPending && m.data.err == nil && m.pending() == 0 {
+			return m.quit()
+		}
 		m.screen = screenMenu
 		m.cursor = 0
 		return m, tea.Println(m.surveySummary())

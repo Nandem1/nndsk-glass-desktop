@@ -149,12 +149,19 @@ func runUpdate() error {
 	}
 	in := &installer.Installer{Home: home, Destination: home, StateDir: filepath.Join(stateRoot, "nndsk-install"),
 		Command: installer.SystemCommand, Out: os.Stdout, Err: os.Stderr}
-	updated, err := tui.RunUpdate(in, updater)
-	if err != nil || !updated {
+	updated, current, err := tui.RunUpdate(in, updater)
+	switch {
+	case err != nil:
 		return err
+	case updated:
+		// El nndsk nuevo muestra qué cambia en el perfil.
+		return syscall.Exec(installer.SystemCommand, []string{"nndsk"}, os.Environ())
+	case current:
+		// Al día, pero puede quedar algo sin aplicar (por ejemplo, si se salió
+		// del menú tras actualizar): solo entonces se abre el menú.
+		return syscall.Exec(installer.SystemCommand, []string{"nndsk", "--if-pending"}, os.Environ())
 	}
-	// El nndsk nuevo muestra qué cambia en el perfil.
-	return syscall.Exec(installer.SystemCommand, []string{"nndsk"}, os.Environ())
+	return nil
 }
 
 func run() error {
@@ -192,6 +199,7 @@ func run() error {
 	destinationFlag := flags.String("destination", "", "aplicar sobre otro directorio")
 	setupLogin := flags.Bool("setup-login", false, "instalar el login del perfil (pide sudo)")
 	restoreLogin := flags.Bool("restore-login", false, "volver al login anterior de greetd (pide sudo)")
+	ifPending := flags.Bool("if-pending", false, "abrir la interfaz solo si hay algo pendiente (lo usa nndsk update)")
 	if err := flags.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return nil
@@ -305,7 +313,13 @@ func run() error {
 	// Sin acción y en una terminal interactiva: la interfaz. Con una acción o sin
 	// terminal (scripts, ensayos), el modo texto de siempre.
 	if interactive {
+		if *ifPending {
+			return tui.RunPending(in)
+		}
 		return tui.Run(in)
+	}
+	if *ifPending {
+		return nil
 	}
 
 	switch {

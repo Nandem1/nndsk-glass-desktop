@@ -2,7 +2,9 @@
 # con nombres fijos, para que estas URL siempre den la última versión:
 #   releases/latest/download/nndsk-x86_64.pkg.tar.zst
 #   releases/latest/download/SHA256SUMS
-#   releases/latest/download/VERSION   (la usa nndsk update)
+#   releases/latest/download/VERSION
+# nndsk update pregunta la última etiqueta a la API y baja estos archivos de
+# releases/download/<etiqueta>/, que no queda en caché tras publicar.
 name: release
 
 on:

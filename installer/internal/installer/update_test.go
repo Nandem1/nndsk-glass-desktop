@@ -84,3 +84,29 @@ func TestUpdateNeedsPackage(t *testing.T) {
 		t.Fatal("actualizó sin el paquete instalado")
 	}
 }
+
+func TestUpdateRejectsOtherPackageVersion(t *testing.T) {
+	// El caso de la caché: VERSION nuevo, paquete anterior con su suma válida.
+	var installs []string
+	server := fakeRelease(t, "1.13.r0.gc05a0b0", []byte("paquete 1.12"), "")
+	updater := testUpdater(server, "1.12.r0.g337407f-1", &installs)
+	updater.Inspect = func(string) string { return "1.12.r0.g337407f" }
+	if _, err := updater.Update(); err == nil || len(installs) != 0 {
+		t.Fatalf("instaló una versión distinta de la anunciada: err=%v installs=%q", err, installs)
+	}
+	updater.Inspect = func(string) string { return "1.13.r0.gc05a0b0" }
+	if updated, err := updater.Update(); err != nil || !updated || len(installs) != 1 {
+		t.Fatalf("no instaló la versión correcta: updated=%v err=%v", updated, err)
+	}
+}
+
+func TestUpdateUsesResolvedRelease(t *testing.T) {
+	var installs []string
+	server := fakeRelease(t, "1.1.r0.gabc1234", []byte("paquete nuevo"), "")
+	updater := testUpdater(server, "1.0.r2.g677f48a-1", &installs)
+	updater.Base = "http://127.0.0.1:1/no-usar/"
+	updater.Resolve = func() (string, error) { return server.URL + "/", nil }
+	if updated, err := updater.Update(); err != nil || !updated || len(installs) != 1 {
+		t.Fatalf("updated=%v err=%v installs=%q", updated, err, installs)
+	}
+}

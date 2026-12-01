@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -11,38 +12,45 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 )
 
-// ReleaseBase es de donde nndsk update descarga la última versión publicada:
-// VERSION (la versión del paquete), SHA256SUMS y el paquete de pacman.
-// NNDSK_RELEASES la cambia (para pruebas o una copia propia).
-const ReleaseBase = "https://github.com/Nandem1/nndsk-glass-desktop/releases/latest/download/"
+// Repository es el repositorio de GitHub que publica las versiones.
+const Repository = "Nandem1/nndsk-glass-desktop"
+
+// Cada Release trae VERSION (la versión del paquete), SHA256SUMS y el paquete
+// de pacman. La última se pregunta a la API de GitHub y sus archivos se bajan
+// de la dirección fija de su etiqueta (releases/download/vX.Y/): la dirección
+// «latest» queda en caché unos minutos tras publicar, y no igual para cada
+// archivo, así que mezclaba el VERSION nuevo con el paquete anterior.
+// NNDSK_RELEASES usa en cambio una carpeta fija (pruebas o una copia propia).
+var tagPattern = regexp.MustCompile(`^v[0-9A-Za-z._-]+$`)
 
 // PackageAsset es el nombre fijo del paquete en cada Release.
 const PackageAsset = "nndsk-x86_64.pkg.tar.zst"
 
 // Updater reúne lo que update necesita del sistema, para poder probarlo.
 type Updater struct {
-	Base      string
+	Base      string                 // carpeta con los archivos del Release
+	Resolve   func() (string, error) // si está, da Base de la última versión
 	Client    *http.Client
-	Installed func() string           // versión instalada del paquete, "" si no lo está
-	Compare   func(a, b string) int   // como vercmp: <0 si a es anterior a b
-	Install   func(path string) error // instala el paquete descargado
+	Inspect   func(path string) string // versión dentro de un paquete, "" si no se sabe
+	Installed func() string            // versión instalada del paquete, "" si no lo está
+	Compare   func(a, b string) int    // como vercmp: <0 si a es anterior a b
+	Install   func(path string) error  // instala el paquete descargado
 	Out       io.Writer
+
+	latest string // versión anunciada por el Release elegido
 }
 
 // NewUpdater usa pacman, vercmp y sudo de verdad.
 func NewUpdater(out io.Writer) *Updater {
-	base := ReleaseBase
-	if custom := os.Getenv("NNDSK_RELEASES"); custom != "" {
-		base = strings.TrimSuffix(custom, "/") + "/"
-	}
-	return &Updater{
-		Base:      base,
+	u := &Updater{
 		Client:    &http.Client{Timeout: 2 * time.Minute},
 		Installed: func() string { return installedFull("nndsk") },
+		Inspect:   packageVersion,
 		Compare:   vercmp,
 		Install: func(path string) error {
 			command := exec.Command("sudo", "pacman", "-U", "--noconfirm", path)
@@ -51,6 +59,61 @@ func NewUpdater(out io.Writer) *Updater {
 		},
 		Out: out,
 	}
+	if custom := os.Getenv("NNDSK_RELEASES"); custom != "" {
+		u.Base = strings.TrimSuffix(custom, "/") + "/"
+	} else {
+		u.Resolve = u.latestTagBase
+	}
+	return u
+}
+
+// latestTagBase pregunta a la API de GitHub la etiqueta de la última versión
+// y devuelve la carpeta de descargas de esa etiqueta.
+func (u *Updater) latestTagBase() (string, error) {
+	request, err := http.NewRequest(http.MethodGet, "https://api.github.com/repos/"+Repository+"/releases/latest", nil)
+	if err != nil {
+		return "", err
+	}
+	request.Header.Set("User-Agent", "nndsk-update")
+	request.Header.Set("Accept", "application/vnd.github+json")
+	response, err := u.Client.Do(request)
+	if err != nil {
+		return "", fmt.Errorf("no se pudo consultar la última versión: %w", err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("no se pudo consultar la última versión: %s", response.Status)
+	}
+	var release struct {
+		Tag string `json:"tag_name"`
+	}
+	if err := json.NewDecoder(io.LimitReader(response.Body, 1<<20)).Decode(&release); err != nil {
+		return "", fmt.Errorf("respuesta de GitHub no válida: %w", err)
+	}
+	if !tagPattern.MatchString(release.Tag) {
+		return "", fmt.Errorf("etiqueta de versión no válida: %q", release.Tag)
+	}
+	return "https://github.com/" + Repository + "/releases/download/" + release.Tag + "/", nil
+}
+
+// packageVersion lee la versión de un archivo de paquete (sin pkgrel).
+func packageVersion(path string) string {
+	output, err := exec.Command("pacman", "-Qp", "--", path).Output()
+	if err != nil {
+		return ""
+	}
+	if fields := strings.Fields(string(output)); len(fields) == 2 {
+		return withoutPkgrel(fields[1])
+	}
+	return ""
+}
+
+// withoutPkgrel quita el «-1» final: la versión publicada no lo lleva.
+func withoutPkgrel(version string) string {
+	if index := strings.LastIndex(version, "-"); index > 0 {
+		return version[:index]
+	}
+	return version
 }
 
 // installedFull devuelve la versión completa (con pkgrel) de un paquete instalado.
@@ -112,6 +175,13 @@ func (u *Updater) fetch(name string, limit int64) ([]byte, error) {
 
 // Latest devuelve la versión publicada más reciente.
 func (u *Updater) Latest() (string, error) {
+	if u.Resolve != nil {
+		base, err := u.Resolve()
+		if err != nil {
+			return "", err
+		}
+		u.Base = base
+	}
 	data, err := u.fetch("VERSION", 256)
 	if err != nil {
 		return "", err
@@ -120,6 +190,7 @@ func (u *Updater) Latest() (string, error) {
 	if version == "" || strings.ContainsAny(version, " \t\n/") {
 		return "", fmt.Errorf("versión publicada no válida: %q", version)
 	}
+	u.latest = version
 	return version, nil
 }
 
@@ -186,7 +257,16 @@ func (u *Updater) Download(dir string, progress func(done, total int64)) (string
 	if hex.EncodeToString(hash.Sum(nil)) != want {
 		return "", errors.New("el paquete descargado no coincide con su SHA-256: no se instaló nada")
 	}
-	return path, file.Close()
+	if err := file.Close(); err != nil {
+		return "", err
+	}
+	// Defensa extra: el paquete debe ser la versión anunciada, no otra.
+	if u.Inspect != nil && u.latest != "" {
+		if got := u.Inspect(path); got != u.latest {
+			return "", fmt.Errorf("el paquete descargado es la versión %q y se esperaba %s: no se instaló nada. Prueba de nuevo en unos minutos", got, u.latest)
+		}
+	}
+	return path, nil
 }
 
 // Check compara la versión instalada con la publicada.
@@ -196,10 +276,7 @@ func (u *Updater) Check() (current, latest string, newer bool, err error) {
 		return "", "", false, errors.New("nndsk no está instalado como paquete. Desde el repositorio: git pull, vuelve a compilar y ejecuta ./nndsk")
 	}
 	// La versión publicada no lleva pkgrel; la instalada sí (…-1).
-	current = installed
-	if index := strings.LastIndex(current, "-"); index > 0 {
-		current = current[:index]
-	}
+	current = withoutPkgrel(installed)
 	if latest, err = u.Latest(); err != nil {
 		return current, "", false, err
 	}
