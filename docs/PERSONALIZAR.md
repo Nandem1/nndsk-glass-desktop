@@ -14,7 +14,7 @@ dice dónde va cada cosa para que tus cambios sobrevivan.
 | Atajos, reglas de ventanas, opciones de Hyprland | `~/.config/hypr/config/user.lua` |
 | Programas al iniciar sesión | `~/.config/autostart/` o `user.lua` |
 | Variables de entorno | `~/.config/uwsm/env` |
-| Paleta, espacios por monitor, selector de ventanas, Dock, margen de la ventana sola | `~/.config/chezmoi/chezmoi.toml` |
+| Paleta, espacios por monitor, selector de ventanas, Dock, ventana sola (tamaño y apps que llenan) | `~/.config/chezmoi/chezmoi.toml` |
 | Apps fijadas en el Dock | desde el propio Dock y Spotlight |
 | Fondo | Super+Shift+W (tus imágenes en `~/Pictures/Wallpapers`) |
 | Foto de usuario (bloqueo y login) | `~/.face` |
@@ -81,7 +81,10 @@ perMonitor = 4            # espacios por monitor (Super+1…4)
 modifier = "SUPER"        # Super+Tab en vez de Alt+Tab
 
 [data.graphite.geometry]
-loneWindowMargins = [40, 160, 40, 160]   # ventana sola: [arriba, derecha, abajo, izquierda]; [0, 0, 0, 0] la llena
+loneWindowSize = [0.80, 0.92]   # ventana sola: [ancho, alto] del área útil; [1, 1] la llena
+
+[data.windows]
+fill = ["zen", "firefox", "code", "mpv", "org.gnome.nautilus"]   # apps que, solas, llenan el espacio
 
 [data.dock]
 iconSize = 44

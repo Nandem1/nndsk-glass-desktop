@@ -3,7 +3,7 @@
 hl.config({
     general = {
         gaps_in = 3,
-        gaps_out = 8,
+        gaps_out = {{ .graphite.geometry.gapsOut }},
         border_size = {{ .graphite.geometry.windowBorder }},
         resize_on_border = true, -- cambiar el tamaño arrastrando el borde
         extend_border_grab_area = 10, -- con un margen cómodo para agarrarlo
@@ -56,12 +56,4 @@ hl.config({
         disable_splash_rendering = true,
         disable_hyprland_logo = true,
     },
-})
-
--- Una sola ventana en mosaico en el espacio (w[tv1]): centrada, con margen
--- amplio y el fondo alrededor. Con dos o más ventanas, márgenes normales.
--- La pantalla completa (juegos, Super+F) no usa márgenes.
-hl.workspace_rule({
-    workspace = "w[tv1]",
-    gaps_out = { {{ range $i, $m := .graphite.geometry.loneWindowMargins }}{{ if $i }}, {{ end }}{{ $m }}{{ end }} },
 })

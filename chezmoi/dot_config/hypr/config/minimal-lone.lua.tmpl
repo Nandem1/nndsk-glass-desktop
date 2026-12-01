@@ -1,0 +1,87 @@
+-- Ventana sola en un espacio: tarjeta o pantalla grande, según la app.
+--
+-- Con una sola ventana en mosaico, Hyprland la estira a todo el espacio y el
+-- escritorio desaparece. Aquí, sola, una app normal (Nautilus, Steam, ajustes)
+-- se ve como una tarjeta centrada con el fondo alrededor, y una app de pantalla
+-- grande ([windows] fill: navegador, editor, video) llena el espacio. Con dos o
+-- más ventanas, mosaico de siempre. La pantalla completa no usa márgenes.
+--
+-- Es una regla por espacio que se ajusta en caliente cuando se abre, cierra,
+-- mueve, flota o pasa a pantalla completa una ventana.
+
+-- Tamaño de la tarjeta: fracción del área útil del monitor (sin barra ni Dock).
+local cardWidth = {{ index .graphite.geometry.loneWindowSize 0 }}
+local cardHeight = {{ index .graphite.geometry.loneWindowSize 1 }}
+local gap = {{ .graphite.geometry.gapsOut }}
+
+-- Márgenes de la tarjeta para un monitor: se calculan de su tamaño, así
+-- funciona igual en una laptop que en un monitor grande.
+local function cardMargins(monitor)
+    if monitor == nil or monitor.width == nil then
+        return nil
+    end
+    local scale = monitor.scale or 1
+    local reserved = monitor.reserved or {}
+    local width = monitor.width / scale - (reserved.left or 0) - (reserved.right or 0)
+    local height = monitor.height / scale - (reserved.top or 0) - (reserved.bottom or 0)
+    local horizontal = math.max(gap, math.floor(width * (1 - cardWidth) / 2))
+    local vertical = math.max(gap, math.floor(height * (1 - cardHeight) / 2))
+    return { top = vertical, right = horizontal, bottom = vertical, left = horizontal }
+end
+
+local normal = { top = gap, right = gap, bottom = gap, left = gap }
+local fill = {
+{{- range .windows.fill }}
+    [{{ printf "%q" (lower .) }}] = true,
+{{- end }}
+}
+
+-- La regla de un espacio se escribe por su número o, si tiene nombre (el de
+-- juegos), por «name:…». Los especiales no se tocan.
+local function ruleName(workspace)
+    if workspace == nil or workspace.special then
+        return nil
+    end
+    if workspace.id ~= nil then
+        return tostring(workspace.id)
+    end
+    if workspace.name ~= nil then
+        return "name:" .. workspace.name
+    end
+    return nil
+end
+
+local applied = {}
+
+local function update()
+    local tiled, last = {}, {}
+    for _, window in ipairs(hl.get_windows() or {}) do
+        local key = ruleName(window.workspace)
+        if key and window.mapped and not window.hidden and not window.floating then
+            tiled[key] = (tiled[key] or 0) + 1
+            last[key] = window
+        end
+    end
+    for _, workspace in ipairs(hl.get_workspaces() or {}) do
+        local key = ruleName(workspace)
+        if key then
+            local gaps = normal
+            if tiled[key] == 1 and not fill[string.lower(last[key].class or "")] then
+                gaps = cardMargins(workspace.monitor) or normal
+            end
+            local signature = string.format("%d %d %d %d", gaps.top, gaps.right, gaps.bottom, gaps.left)
+            if applied[key] ~= signature then
+                applied[key] = signature
+                hl.workspace_rule({ workspace = key, gaps_out = gaps })
+            end
+        end
+    end
+end
+
+for _, event in ipairs({
+    "hyprland.start", "config.reloaded", "window.open", "window.close", "window.destroy",
+    "window.move_to_workspace", "window.update_state", "window.fullscreen",
+    "workspace.created", "workspace.move_to_monitor", "monitor.added", "monitor.layout_changed",
+}) do
+    hl.on(event, update)
+end

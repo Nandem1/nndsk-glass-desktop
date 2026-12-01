@@ -23,10 +23,13 @@ shadowRange = 24
 barHeight = 30
 barInset = 12
 terminalPadding = 14
-# Una sola ventana en un espacio: márgenes [arriba, derecha, abajo, izquierda]
-# en px, para que se vea como una tarjeta con el fondo alrededor. Con dos o más
-# ventanas, el mosaico usa los márgenes normales. [0, 0, 0, 0] lo desactiva.
-loneWindowMargins = [50, 260, 50, 260]
+# Margen exterior del mosaico, en px.
+gapsOut = 8
+# Una sola ventana en un espacio se ve como una tarjeta centrada con el fondo
+# alrededor: [ancho, alto] como fracción del área útil del monitor (sin barra ni
+# Dock). Con dos o más ventanas, el mosaico usa gapsOut. Las apps de
+# [windows] fill llenan el espacio aunque estén solas. [1, 1] lo desactiva.
+loneWindowSize = [0.72, 0.90]
 
 [graphite.glass]
 floatingOpacity = 0.58
@@ -52,3 +55,12 @@ iconSize = 40
 # "plain": iconos tal cual (los cuadrados con esquinas redondeadas).
 # "plates": todos sobre una placa redondeada, como en macOS.
 style = "plain"
+
+[windows]
+# Apps de pantalla grande (clase de la ventana, en minúsculas): solas en un
+# espacio llenan la pantalla en vez de verse como tarjeta.
+fill = [
+    "zen", "firefox", "librewolf", "chromium", "google-chrome", "brave-browser", "vivaldi-stable",
+    "code", "code-oss", "codium", "cursor", "dev.zed.zed",
+    "mpv", "vlc", "org.gnome.totem", "com.obsproject.studio",
+]

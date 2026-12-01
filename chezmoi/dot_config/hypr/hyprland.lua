@@ -29,6 +29,7 @@ require("config.minimal-hyprglass")
 
 -- Reglas de ventanas y espacios
 require("config.minimal-rules")
+require("config.minimal-lone")
 require("config.minimal-workspaces")
 
 -- Lo tuyo, al final: atajos, reglas y opciones que ganan sobre el perfil.

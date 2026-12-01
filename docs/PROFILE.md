@@ -129,7 +129,9 @@ Se probó en Hyprland anidado con un bus D-Bus y un `XDG_STATE_HOME` propios. Se
 
 ## Ventana sola
 
-Con una sola ventana en mosaico en un espacio, Hyprland la llenaba entera y el escritorio desaparecía. Una regla de espacio (`w[tv1]`, en `minimal-windows`) le da márgenes amplios, `loneWindowMargins` en `[graphite.geometry]` (por defecto 50 px arriba y abajo y 260 a los lados), y la ventana queda centrada como una tarjeta con el fondo alrededor. Con dos o más ventanas el mosaico usa los márgenes normales, y la pantalla completa no usa márgenes.
+Con una sola ventana en mosaico en un espacio, Hyprland la estira a todo el espacio y el escritorio desaparece. `minimal-lone` decide según la app: una app normal (Nautilus, Steam, ajustes), sola, se ve como una **tarjeta** centrada con el fondo alrededor, del tamaño `loneWindowSize` (por defecto 72 % del ancho y 90 % del alto del área útil del monitor, sin barra ni Dock); una app de pantalla grande (`[windows] fill`: navegadores, editores de código, video) llena el espacio. Con dos o más ventanas, mosaico de siempre; la pantalla completa no usa márgenes.
+
+Es una regla por espacio (`hl.workspace_rule` con `gaps_out` por lado) que se recalcula al abrir, cerrar, mover, flotar o poner a pantalla completa una ventana y al cambiar los monitores, y solo se reescribe cuando cambia. La primera versión (v1.10) usó una regla fija `w[tv1]` con los márgenes en una tabla sin nombres: Hyprland la acepta, pero la interpreta como un margen de 1 px; los lados tienen que ir con nombre (`top`, `right`, `bottom`, `left`). Se probó en Hyprland anidado con la configuración completa: sola, tarjeta; con otra ventana, mosaico; al cerrar la otra, la de pantalla grande llena y la normal vuelve a tarjeta.
 
 ## Iconos de bandeja de X11 (Wine)
 
