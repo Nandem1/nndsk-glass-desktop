@@ -75,7 +75,8 @@ func vercmp(a, b string) int {
 	return result
 }
 
-func (u *Updater) fetch(name string, limit int64) ([]byte, error) {
+// get pide un archivo del Release; el llamador cierra la respuesta.
+func (u *Updater) get(name string) (*http.Response, error) {
 	request, err := http.NewRequest(http.MethodGet, u.Base+name, nil)
 	if err != nil {
 		return nil, err
@@ -85,10 +86,20 @@ func (u *Updater) fetch(name string, limit int64) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("no se pudo descargar %s: %w", name, err)
 	}
-	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
+		response.Body.Close()
 		return nil, fmt.Errorf("no se pudo descargar %s: %s", name, response.Status)
 	}
+	return response, nil
+}
+
+// fetch descarga un archivo pequeño completo, con un tope de tamaño.
+func (u *Updater) fetch(name string, limit int64) ([]byte, error) {
+	response, err := u.get(name)
+	if err != nil {
+		return nil, err
+	}
+	defer response.Body.Close()
 	data, err := io.ReadAll(io.LimitReader(response.Body, limit+1))
 	if err != nil {
 		return nil, err
@@ -135,19 +146,11 @@ func (u *Updater) Download(dir string, progress func(done, total int64)) (string
 	if err != nil {
 		return "", err
 	}
-	request, err := http.NewRequest(http.MethodGet, u.Base+PackageAsset, nil)
+	response, err := u.get(PackageAsset)
 	if err != nil {
 		return "", err
 	}
-	request.Header.Set("User-Agent", "nndsk-update")
-	response, err := u.Client.Do(request)
-	if err != nil {
-		return "", fmt.Errorf("no se pudo descargar el paquete: %w", err)
-	}
 	defer response.Body.Close()
-	if response.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("no se pudo descargar el paquete: %s", response.Status)
-	}
 	path := filepath.Join(dir, PackageAsset)
 	file, err := os.Create(path)
 	if err != nil {

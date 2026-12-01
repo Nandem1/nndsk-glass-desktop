@@ -84,7 +84,7 @@ func (in *Installer) Doctor() []Check {
 	units := append(append([]string{}, SessionUnits...), ProfileUnits...)
 	running := 0
 	for _, unit := range units {
-		if exec.Command("systemctl", "--user", "is-active", "--quiet", unit).Run() == nil {
+		if unitActive(unit) {
 			running++
 			continue
 		}

@@ -1,12 +1,8 @@
 -- Atajos del shell (Quickshell, bloqueo, volumen): reemplazan a los de minimal-keys.
-local function replace(key, dispatcher, options)
-    hl.unbind(key)
-    hl.bind(key, dispatcher, options or {})
-end
+local common = require("config.minimal-common")
+local replace, shell = common.replace, common.shell
 
-replace("SUPER + Space", hl.dsp.exec_cmd(
-    [=[exec quickshell --path "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/minimal-desktop" ipc call launcher toggle]=]
-))
+replace("SUPER + Space", shell("launcher", "toggle"))
 replace("SUPER + L", hl.dsp.exec_cmd("exec loginctl lock-session"))
 {{- if eq .switcher.modifier "ALT" }}
 replace("SUPER + Tab", hl.dsp.window.cycle_next())
@@ -18,25 +14,14 @@ replace("ALT + Tab", hl.dsp.window.cycle_next())
 -- así que las aplicaciones siguen recibiéndola.
 {{- $mod := .switcher.modifier }}
 {{- $key := ternary "Super_L" "Alt_L" (eq $mod "SUPER") }}
-local qs = [=[exec quickshell --path "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/minimal-desktop" ipc call switcher ]=]
-replace("{{ $mod }} + Tab", hl.dsp.exec_cmd(qs .. "next"))
-replace("{{ $mod }} + SHIFT + Tab", hl.dsp.exec_cmd(qs .. "previous"))
-replace("{{ $mod }} + {{ $key }}", hl.dsp.exec_cmd(qs .. "commit"), { release = true, non_consuming = true })
-replace("SUPER + V", hl.dsp.exec_cmd(
-    [=[exec quickshell --path "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/minimal-desktop" ipc call clipboard toggle]=]
-))
-replace("SUPER + SHIFT + W", hl.dsp.exec_cmd(
-    [=[exec quickshell --path "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/minimal-desktop" ipc call wallpapers toggle]=]
-))
-replace("SUPER + X", hl.dsp.exec_cmd(
-    [=[exec quickshell --path "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/minimal-desktop" ipc call control toggle]=]
-))
-replace("SUPER + A", hl.dsp.exec_cmd(
-    [=[exec quickshell --path "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/minimal-desktop" ipc call notifications toggle]=]
-))
-replace("SUPER + ALT + C", hl.dsp.exec_cmd(
-    [=[exec quickshell --path "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/minimal-desktop" ipc call session toggle]=]
-))
+replace("{{ $mod }} + Tab", shell("switcher", "next"))
+replace("{{ $mod }} + SHIFT + Tab", shell("switcher", "previous"))
+replace("{{ $mod }} + {{ $key }}", shell("switcher", "commit"), { release = true, non_consuming = true })
+replace("SUPER + V", shell("clipboard", "toggle"))
+replace("SUPER + SHIFT + W", shell("wallpapers", "toggle"))
+replace("SUPER + X", shell("control", "toggle"))
+replace("SUPER + A", shell("notifications", "toggle"))
+replace("SUPER + ALT + C", shell("session", "toggle"))
 
 local volumeKeys = { locked = true, repeating = true }
 local mediaKeys = { locked = true }
@@ -50,13 +35,3 @@ replace("XF86AudioPlay", hl.dsp.exec_cmd("exec playerctl play-pause"), mediaKeys
 replace("XF86AudioPause", hl.dsp.exec_cmd("exec playerctl play-pause"), mediaKeys)
 replace("XF86AudioNext", hl.dsp.exec_cmd("exec playerctl next"), mediaKeys)
 replace("XF86AudioPrev", hl.dsp.exec_cmd("exec playerctl previous"), mediaKeys)
-
--- These Noctalia surfaces and unsupported brightness keys have no current action.
-for _, key in ipairs({
-    "SUPER + Z",
-    "SUPER + period",
-    "XF86MonBrightnessUp",
-    "XF86MonBrightnessDown",
-}) do
-    hl.unbind(key)
-end

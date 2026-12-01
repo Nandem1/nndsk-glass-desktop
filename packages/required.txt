@@ -42,7 +42,6 @@ libnotify
 
 # Herramientas del instalador y del shell
 chezmoi
-python
 jq
 dconf
 pciutils

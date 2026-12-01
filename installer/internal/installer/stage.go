@@ -13,7 +13,6 @@ import (
 	"sort"
 	"strings"
 	"syscall"
-	"time"
 )
 
 const (
@@ -208,7 +207,8 @@ func (s *Stage) Show(out io.Writer) {
 	}
 }
 
-// Manifest es el manifest.json de un respaldo, igual que el del instalador en Python.
+// Manifest es el manifest.json de un respaldo. Su formato es estable entre versiones
+// (incluidos los respaldos del primer instalador, en Python): todos se pueden restaurar.
 type Manifest struct {
 	Stage       string                   `json:"stage"`
 	Destination string                   `json:"destination"`
@@ -629,196 +629,6 @@ func (in *Installer) CheckSessionReady() error {
 		return errors.New("Quickshell no está instalado o no coincide con el Qt del sistema.")
 	}
 	return nil
-}
-
-func (in *Installer) reloadUserUnits(stage string) error {
-	if stage == "session" && in.live() {
-		if err := exec.Command("systemctl", "--user", "daemon-reload").Run(); err != nil {
-			return err
-		}
-		in.startTray()
-	}
-	return nil
-}
-
-// restartStaleTray reinicia la bandeja de X11 si sigue corriendo con un nndsk
-// que pacman ya reemplazó: un programa en marcha conserva su código viejo. Es
-// seguro: Wine vuelve a acoplar sus iconos en la bandeja nueva.
-func (in *Installer) restartStaleTray() {
-	pid, _ := exec.Command("systemctl", "--user", "show", "-p", "MainPID", "--value", TrayUnit).Output()
-	target, err := os.Readlink("/proc/" + strings.TrimSpace(string(pid)) + "/exe")
-	if err != nil || !strings.HasSuffix(target, " (deleted)") {
-		return
-	}
-	if exec.Command("systemctl", "--user", "restart", TrayUnit).Run() == nil {
-		fmt.Fprintln(in.Out, "La bandeja de X11 se reinició con la versión nueva.")
-	}
-}
-
-// startTray arranca la bandeja de X11 en la sesión en curso: no reemplaza
-// nada que esté corriendo (si otra bandeja tiene X11, se aparta sola), así que
-// no hace falta esperar al próximo inicio de sesión.
-func (in *Installer) startTray() {
-	if os.Getenv("WAYLAND_DISPLAY") == "" {
-		return
-	}
-	if _, err := os.Stat(SystemCommand); err != nil {
-		return
-	}
-	if exec.Command("systemctl", "--user", "is-enabled", "--quiet", TrayUnit).Run() != nil {
-		return
-	}
-	if exec.Command("systemctl", "--user", "is-active", "--quiet", TrayUnit).Run() == nil {
-		in.restartStaleTray()
-		return
-	}
-	if exec.Command("systemctl", "--user", "start", TrayUnit).Run() == nil {
-		fmt.Fprintln(in.Out, "La bandeja de X11 está en marcha: abre de nuevo las apps de Wine para ver su icono en la barra.")
-	}
-}
-
-func changedUnder(prefix string, original, applied map[string]*Snapshot) bool {
-	for name, snapshot := range applied {
-		if strings.HasPrefix(name, prefix) && !snapshot.Equal(original[name]) {
-			return true
-		}
-	}
-	return false
-}
-
-// reloadQuickshell: Quickshell recarga al cambiar cada archivo y chezmoi los
-// escribe de uno en uno; una recarga a mitad puede quedarse con la
-// configuración anterior. Se toca shell.qml al final y se confirma en el registro.
-func (in *Installer) reloadQuickshell(original, applied map[string]*Snapshot) {
-	const profile = ".config/quickshell/minimal-desktop/"
-	// Si cambió el servicio del shell (su entorno, por ejemplo), recargar el QML
-	// no basta: el proceso conserva el entorno viejo. Se reinicia el servicio;
-	// las apps abiertas son unidades propias (uwsm app) y siguen abiertas.
-	if in.live() && changedUnder(".config/systemd/user/"+ShellUnit, original, applied) &&
-		exec.Command("systemctl", "--user", "is-active", "--quiet", ShellUnit).Run() == nil {
-		exec.Command("systemctl", "--user", "daemon-reload").Run()
-		if in.restartShell() {
-			return
-		}
-		// Sin reinicio, al menos el QML nuevo: la recarga de siempre.
-	}
-	if !changedUnder(profile, original, applied) {
-		return
-	}
-	entry := filepath.Join(in.Destination, profile, "shell.qml")
-	if _, err := os.Stat(entry); err != nil {
-		return
-	}
-	_, journal := exec.LookPath("journalctl")
-	if !in.live() || journal != nil {
-		// Sin registro que consultar: pedir la recarga y seguir.
-		touch(entry)
-		return
-	}
-	if exec.Command("systemctl", "--user", "is-active", "--quiet", ShellUnit).Run() != nil {
-		return // El shell del perfil no está en marcha: nada que recargar.
-	}
-	// Quickshell se recarga solo al cambiar cada archivo. Basta con una recarga
-	// que termine después del último archivo escrito; si no llega, se pide.
-	written := time.Now().Add(-time.Second)
-	loaded := func() bool {
-		log, _ := exec.Command("journalctl", "--user", "-u", ShellUnit, "--since",
-			fmt.Sprintf("@%d", written.Unix()), "-o", "cat", "--no-pager").Output()
-		return bytes.Contains(log, []byte("Configuration Loaded"))
-	}
-	for attempt := 0; attempt < 4; attempt++ {
-		time.Sleep(750 * time.Millisecond)
-		if loaded() {
-			fmt.Fprintln(in.Out, "Quickshell recargó la configuración.")
-			return
-		}
-		if attempt == 1 {
-			// IPC del shell (shell reload); los shells anteriores solo atienden
-			// un cambio en shell.qml.
-			written = time.Now().Add(-time.Second)
-			if exec.Command("quickshell", "--path", filepath.Join(in.Destination, profile),
-				"ipc", "call", "shell", "reload").Run() != nil {
-				touch(entry)
-			}
-		}
-	}
-	fmt.Fprintln(in.Err, "AVISO: Quickshell no confirmó la recarga. Revisa: journalctl --user -u "+ShellUnit)
-}
-
-func touch(path string) {
-	now := time.Now()
-	os.Chtimes(path, now, now)
-}
-
-// restartShell reinicia el servicio del shell solo si systemd apunta a la
-// pantalla de esta sesión, y comprueba que el shell vuelva: un reinicio que
-// deja la sesión sin barra ni Dock es peor que no reiniciar.
-func (in *Installer) restartShell() bool {
-	wayland, display := os.Getenv("WAYLAND_DISPLAY"), os.Getenv("DISPLAY")
-	signature := os.Getenv("HYPRLAND_INSTANCE_SIGNATURE")
-	environment, _ := exec.Command("systemctl", "--user", "show-environment").Output()
-	values := map[string]string{}
-	for _, line := range strings.Split(string(environment), "\n") {
-		if key, value, ok := strings.Cut(line, "="); ok {
-			values[key] = value
-		}
-	}
-	// La firma se compara entera: su comienzo (la versión de Hyprland) es el
-	// mismo en todas las instancias.
-	if (wayland != "" && values["WAYLAND_DISPLAY"] != wayland) ||
-		(signature != "" && values["HYPRLAND_INSTANCE_SIGNATURE"] != signature) {
-		fix := "systemctl --user set-environment WAYLAND_DISPLAY=" + wayland
-		if display != "" {
-			fix += " DISPLAY=" + display
-		}
-		if signature != "" {
-			fix += " HYPRLAND_INSTANCE_SIGNATURE=" + signature
-		}
-		fmt.Fprintf(in.Err, "AVISO: systemd apunta a otra pantalla (%s, esta sesión usa %s); el shell no se reinició. "+
-			"Para corregirlo: %s && systemctl --user restart %s\n", values["WAYLAND_DISPLAY"], wayland, fix, ShellUnit)
-		return false
-	}
-	since := fmt.Sprintf("@%d", time.Now().Unix())
-	if err := exec.Command("systemctl", "--user", "restart", ShellUnit).Run(); err != nil {
-		fmt.Fprintln(in.Err, "AVISO: no se pudo reiniciar el shell: systemctl --user restart "+ShellUnit)
-		return false
-	}
-	for wait := 0; wait < 16; wait++ {
-		time.Sleep(500 * time.Millisecond)
-		restarts, _ := exec.Command("systemctl", "--user", "show", "-p", "NRestarts", "--value", ShellUnit).Output()
-		if strings.TrimSpace(string(restarts)) != "0" {
-			break // falló y systemd lo está reintentando
-		}
-		log, _ := exec.Command("journalctl", "--user", "-u", ShellUnit, "--since", since, "-o", "cat", "--no-pager").Output()
-		if bytes.Contains(log, []byte("Configuration Loaded")) &&
-			exec.Command("systemctl", "--user", "is-active", "--quiet", ShellUnit).Run() == nil {
-			fmt.Fprintln(in.Out, "Quickshell se reinició con su servicio actualizado.")
-			return true
-		}
-	}
-	fmt.Fprintln(in.Err, "AVISO: el shell no volvió tras reiniciarlo. Revisa: journalctl --user -u "+ShellUnit+
-		" (y docs/RECOVERY.md, «La barra, el Dock o los paneles no aparecen»).")
-	return true
-}
-
-// reloadHyprland pide a Hyprland que relea sus módulos, sin reconfigurar los monitores.
-func (in *Installer) reloadHyprland(original, applied map[string]*Snapshot) {
-	if !in.live() || os.Getenv("HYPRLAND_INSTANCE_SIGNATURE") == "" {
-		return
-	}
-	if !changedUnder(".config/hypr/", original, applied) {
-		return
-	}
-	output, err := exec.Command("hyprctl", "reload", "config-only").CombinedOutput()
-	errorsText, _ := exec.Command("hyprctl", "configerrors").Output()
-	if trimmed := strings.TrimSpace(string(errorsText)); err != nil || trimmed != "" {
-		if trimmed == "" {
-			trimmed = string(output)
-		}
-		fmt.Fprintln(in.Err, "AVISO: Hyprland informó errores al recargar:\n"+trimmed)
-		return
-	}
-	fmt.Fprintln(in.Out, "Hyprland recargó la configuración.")
 }
 
 // Lock impide que dos instaladores trabajen a la vez sobre el mismo destino.

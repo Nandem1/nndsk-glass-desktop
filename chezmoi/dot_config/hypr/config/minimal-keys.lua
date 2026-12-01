@@ -7,15 +7,8 @@ local super = "SUPER"
 local run = "uwsm app -- " -- las apps se abren como unidades de la sesión
 local dsp = hl.dsp
 
--- Las teclas numéricas se enlazan por posición física (keycode), así funcionan
--- igual en distribuciones como AZERTY, donde la fila superior escribe símbolos.
-local function digit(n)
-    return "code:" .. (n == 0 and 19 or 9 + n)
-end
-
-local function bind(keys, action, options)
-    hl.bind(keys, action, options)
-end
+local digit = require("config.minimal-common").digit
+local bind = hl.bind
 
 -- Ventanas
 bind(super .. " + Q", dsp.window.close())

@@ -120,7 +120,7 @@ func CheckStatus(repo, home string) Status {
 	return status
 }
 
-// Print escribe el estado en texto, como el instalador en Python.
+// Print escribe el estado en texto (modo --preview y sin terminal).
 func (s Status) Print(out io.Writer) {
 	fmt.Fprintln(out, "Paquetes del perfil aún por instalar:")
 	if len(s.Missing) == 0 {

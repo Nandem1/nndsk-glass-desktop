@@ -7,9 +7,8 @@
 -- monitor donde está el ratón, no sobre el que tiene el foco del teclado.
 local PER_MONITOR = {{ .workspaces.perMonitor }}
 
-local function digit(n)
-    return "code:" .. (n == 0 and 19 or (9 + n))
-end
+local common = require("config.minimal-common")
+local digit, replace = common.digit, common.replace
 
 local function ordered_monitors()
     local monitors = {}
@@ -32,11 +31,6 @@ local function base_for(name)
         end
     end
     return 0
-end
-
-local function replace(key, action)
-    hl.unbind(key)
-    hl.bind(key, action)
 end
 
 -- Reglas: cada espacio vive en su monitor y existe aunque esté vacío. Al leer

@@ -13,8 +13,8 @@ import (
 )
 
 // Snapshot describe un archivo o enlace en un momento dado. Un Snapshot nil
-// significa que la ruta no existía. Es el mismo formato que usaba el
-// instalador en Python en manifest.json, así que sus respaldos siguen valiendo.
+// significa que la ruta no existía. Es el formato de manifest.json desde la
+// primera versión: los respaldos antiguos se siguen pudiendo restaurar.
 type Snapshot struct {
 	Link   *string `json:"link,omitempty"`
 	SHA256 *string `json:"sha256,omitempty"`
