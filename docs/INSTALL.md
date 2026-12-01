@@ -90,3 +90,7 @@ Las comprobaciones de [historia/MIGRATION.md](historia/MIGRATION.md#paso-4-verif
 ## Vuelta atrás
 
 `./nndsk --restore <respaldo>`, primero el de `--activate` y después el de `--apply`. Si la sesión gráfica no arranca, se puede hacer desde una TTY (Ctrl+Alt+F3). Los detalles están en [RECOVERY.md](RECOVERY.md) y [RECOVERY.md](RECOVERY.md#deshacer-el-perfil-o-la-sesión).
+
+## Después de instalar
+
+Para instalar tus programas y ajustar el escritorio sin que `nndsk --apply` pise tus cambios, sigue [PERSONALIZAR.md](PERSONALIZAR.md).

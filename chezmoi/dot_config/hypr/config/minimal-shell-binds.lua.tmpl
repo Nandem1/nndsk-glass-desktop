@@ -1,4 +1,4 @@
--- Load after CachyOS binds once Quickshell and hypridle own the session.
+-- Atajos del shell (Quickshell, bloqueo, volumen): reemplazan a los de minimal-keys.
 local function replace(key, dispatcher, options)
     hl.unbind(key)
     hl.bind(key, dispatcher, options or {})

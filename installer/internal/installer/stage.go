@@ -351,12 +351,15 @@ func (in *Installer) VerifyHyprland(stage *Stage) error {
 			}
 		}
 	}
-	local := filepath.Join(in.Destination, ".config/hypr/config/local.lua")
-	target := filepath.Join(render, ".config/hypr/config/local.lua")
-	if _, err := os.Stat(target); errors.Is(err, fs.ErrNotExist) {
-		if info, err := os.Stat(local); err == nil && info.Mode().IsRegular() {
-			if err := CopyEntry(local, target); err != nil {
-				return err
+	// Los archivos del usuario también se cargan: un error suyo debe verse aquí.
+	for _, name := range []string{"local.lua", "user.lua"} {
+		own := filepath.Join(in.Destination, ".config/hypr/config", name)
+		target := filepath.Join(render, ".config/hypr/config", name)
+		if _, err := os.Stat(target); errors.Is(err, fs.ErrNotExist) {
+			if info, err := os.Stat(own); err == nil && info.Mode().IsRegular() {
+				if err := CopyEntry(own, target); err != nil {
+					return err
+				}
 			}
 		}
 	}

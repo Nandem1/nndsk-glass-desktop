@@ -1,6 +1,7 @@
 -- Perfil nndsk: configuración completa de Hyprland 0.57 en Lua.
--- La distribución de monitores y los ajustes propios de cada equipo van en
--- config/local.lua, que el instalador crea si falta y nunca sobrescribe.
+-- Lo tuyo va en dos archivos que nndsk nunca sobrescribe (docs/PERSONALIZAR.md):
+-- config/local.lua, antes de los atajos (monitores, apps de los atajos), y
+-- config/user.lua, al final (atajos, reglas y opciones que ganan sobre el perfil).
 
 -- Base: apps de los atajos, arranque, comportamiento y aspecto
 require("config.minimal-apps")
@@ -29,3 +30,9 @@ require("config.minimal-hyprglass")
 -- Reglas de ventanas y espacios
 require("config.minimal-rules")
 require("config.minimal-workspaces")
+
+-- Lo tuyo, al final: atajos, reglas y opciones que ganan sobre el perfil.
+-- config/user.lua es opcional y nndsk nunca lo crea ni lo toca.
+if package.searchpath("config.user", package.path) then
+    require("config.user")
+end

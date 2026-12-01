@@ -60,6 +60,13 @@ grep -q 'Ejecuta primero --apply' "$work/early" || fail "mensaje de activación 
 [ "$(tree_digest)" = "$before" ] || fail "la activación rechazada modificó el destino"
 ok "activación rechazada antes de --apply"
 
+# Un config/user.lua roto: también se verifica antes de tocar nada.
+printf 'hl.bind(\n' > "$dest/.config/hypr/config/user.lua"
+if install --apply > /dev/null 2> "$work/broken-user"; then fail "aplicó con un user.lua que Hyprland rechaza"; fi
+grep -q 'Hyprland rechazó' "$work/broken-user" || fail "mensaje de verificación de user.lua"
+rm "$dest/.config/hypr/config/user.lua"
+[ "$(tree_digest)" = "$before" ] || fail "la verificación de user.lua modificó el destino"
+
 # Un config/local.lua roto: Hyprland lo rechaza antes de tocar nada.
 printf 'hl.monitor({ output = \n' > "$dest/.config/hypr/config/local.lua"
 if install --apply > /dev/null 2> "$work/broken"; then fail "aplicó una configuración que Hyprland rechaza"; fi

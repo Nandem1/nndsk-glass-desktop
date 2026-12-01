@@ -73,6 +73,12 @@ La lista completa está en
 [`minimal-keys.lua`](chezmoi/dot_config/hypr/config/minimal-keys.lua) y en los
 módulos `minimal-*` que lo acompañan.
 
+## Hazlo tuyo
+
+[docs/PERSONALIZAR.md](docs/PERSONALIZAR.md): dónde van tus monitores, atajos,
+reglas de ventanas, programas al iniciar, paleta y ajustes del Dock para que
+`nndsk` nunca los sobrescriba.
+
 ## Si algo falla
 
 [docs/RECOVERY.md](docs/RECOVERY.md): cómo entrar a una consola de texto, volver

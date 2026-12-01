@@ -70,6 +70,12 @@ own: [docs/INSTALL.md](docs/INSTALL.md).
 The full list is in [`minimal-keys.lua`](chezmoi/dot_config/hypr/config/minimal-keys.lua)
 and the `minimal-*` modules next to it.
 
+## Make it yours
+
+[docs/PERSONALIZAR.md](docs/PERSONALIZAR.md) (Spanish): where your own monitors,
+shortcuts, window rules, startup apps, palette and Dock settings go so that
+`nndsk` never overwrites them.
+
 ## If something breaks
 
 [docs/RECOVERY.md](docs/RECOVERY.md): getting to a text console, going back to
