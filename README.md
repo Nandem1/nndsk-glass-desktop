@@ -6,11 +6,11 @@ One installer takes a CachyOS *No Desktop* install to the full desktop.
 
 [Español](README.es.md)
 
-![Desktop: the installer in Kitty next to Nautilus, with the bar and the Dock](docs/capturas/escritorio.png)
+![CachyOS Hello alone on the desktop, shown as a centred card over the wallpaper, with the bar and the Dock](docs/capturas/escritorio.png)
 
-| Spotlight | Lock screen |
+| A lone window as a card | Spotlight over two tiled apps |
 | --- | --- |
-| ![Spotlight searching applications](docs/capturas/spotlight.png) | ![Lock screen with blurred wallpaper and clock](docs/capturas/bloqueo.png) |
+| ![Nautilus alone, shown as a centred card](docs/capturas/nautilus.png) | ![Spotlight searching applications over Nautilus and Kitty, tiled side by side](docs/capturas/spotlight.png) |
 
 > The interface (shell, installer and documentation) is in Spanish.
 

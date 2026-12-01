@@ -7,11 +7,11 @@ escritorio completo.
 
 [English](README.md)
 
-![Escritorio: el instalador en Kitty junto a Nautilus, con la barra y el Dock](docs/capturas/escritorio.png)
+![CachyOS Hello solo en el escritorio, como tarjeta centrada sobre el fondo, con la barra y el Dock](docs/capturas/escritorio.png)
 
-| Spotlight | Bloqueo |
+| Una ventana sola, como tarjeta | Spotlight sobre dos apps en mosaico |
 | --- | --- |
-| ![Spotlight buscando aplicaciones](docs/capturas/spotlight.png) | ![Pantalla de bloqueo con el fondo desenfocado y la hora](docs/capturas/bloqueo.png) |
+| ![Nautilus solo, como tarjeta centrada](docs/capturas/nautilus.png) | ![Spotlight buscando aplicaciones sobre Nautilus y Kitty en mosaico](docs/capturas/spotlight.png) |
 
 ## Qué incluye
 
