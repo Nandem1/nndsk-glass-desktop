@@ -16,7 +16,7 @@ jobs:
     steps:
       - name: Herramientas
         run: pacman -Syu --noconfirm --needed git go chezmoi dbus dconf
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Formato, vet y pruebas
         working-directory: installer
         run: |
