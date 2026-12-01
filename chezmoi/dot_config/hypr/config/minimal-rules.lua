@@ -12,13 +12,13 @@ rule({ match = { content = "game" }, workspace = gaming })
 rule({ match = { class = games }, workspace = gaming })
 rule({ match = { xdg_tag = "^(.*game.*)$" }, workspace = gaming,
     content = "game", fullscreen_state = 2, sync_fullscreen = true })
--- La ventana del juego (en mosaico) a pantalla completa. Solo las no flotantes:
--- los menús, avisos y textos de ayuda de Wine son flotantes, comparten clase y
--- título con el juego y se estirarían al tamaño del monitor.
+-- Las ventanas de juegos se marcan como contenido «juego» (frecuencia variable
+-- en pantalla completa). No se fuerza la pantalla completa: los juegos de
+-- Proton la piden solos, y forzarla también estiraba los launchers (Battle.net
+-- desde Faugus) y sus menús. Super+F la pone a mano.
 rule({
     match = { class = games, title = "^(.+)$", initial_title = "negative:^(.*\\\\home\\\\.*)$", float = false },
-    content = "game", decorate = false, fullscreen_state = 2, sync_fullscreen = true,
-    size = { "monitor_w", "monitor_h" },
+    content = "game", sync_fullscreen = true,
 })
 -- Las ventanas sin título de un juego (lanzadores, avisos) flotan donde las
 -- pone la app: centrarlas movía al medio del monitor los textos de ayuda.

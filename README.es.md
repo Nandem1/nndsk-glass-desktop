@@ -26,6 +26,7 @@ escritorio completo.
 - **Vidrio** en las superficies flotantes con
   [HyprGlass](https://github.com/hyprnux/hyprglass) y, si no está, el
   desenfoque Kawase de Hyprland.
+- **La ventana sola como tarjeta**: sola en un espacio, una app se ve como tarjeta centrada con el fondo alrededor, y los navegadores, editores y reproductores de video llenan la pantalla; Super+M lo cambia para cualquier ventana.
 - **Graphite en todo**: bordes y sombras de Hyprland, apps GTK 3 y 4 (Nautilus,
   oscuro por defecto), Kitty e iconos de carpeta, con una sola paleta en
   `chezmoi/.chezmoidata.toml`.
@@ -65,6 +66,7 @@ y `./nndsk`. Detalles, opciones de texto y cada paso por separado:
 | Super+Espacio | Spotlight |
 | Super+Enter / E / W | Terminal / Archivos / Navegador |
 | Super+Q / F | Cerrar / Pantalla completa |
+| Super+M | Ventana sola: tarjeta centrada ↔ llenar la pantalla |
 | Alt+Tab | Selector de ventanas (soltar Alt elige) |
 | Super+1…5 · Super+Shift+1…5 | Ir a / enviar al espacio de este monitor |
 | Ctrl+Alt+Tab | Monitor siguiente |

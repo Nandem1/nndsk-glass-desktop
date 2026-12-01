@@ -53,20 +53,38 @@ end
 
 local applied = {}
 
+-- Preferencia de Super+M por ventana (por su dirección): true llena, false
+-- tarjeta. Se olvida cuando la ventana se cierra.
+local chosen = {}
+
+local function fills(window)
+    local choice = chosen[window.address]
+    if choice ~= nil then
+        return choice
+    end
+    return fill[string.lower(window.class or "")] == true
+end
+
 local function update()
-    local tiled, last = {}, {}
+    local tiled, last, alive = {}, {}, {}
     for _, window in ipairs(hl.get_windows() or {}) do
+        alive[window.address] = true
         local key = ruleName(window.workspace)
         if key and window.mapped and not window.hidden and not window.floating then
             tiled[key] = (tiled[key] or 0) + 1
             last[key] = window
         end
     end
+    for address in pairs(chosen) do
+        if not alive[address] then
+            chosen[address] = nil
+        end
+    end
     for _, workspace in ipairs(hl.get_workspaces() or {}) do
         local key = ruleName(workspace)
         if key then
             local gaps = normal
-            if tiled[key] == 1 and not fill[string.lower(last[key].class or "")] then
+            if tiled[key] == 1 and not fills(last[key]) then
                 gaps = cardMargins(workspace.monitor) or normal
             end
             local signature = string.format("%d %d %d %d", gaps.top, gaps.right, gaps.bottom, gaps.left)
@@ -85,3 +103,18 @@ for _, event in ipairs({
 }) do
     hl.on(event, update)
 end
+
+-- Super+M: la ventana activa alterna entre tarjeta y pantalla grande (cuando
+-- está sola en su espacio; con más ventanas, el mosaico no cambia).
+NNDSK_LONE = {
+    toggle = function()
+        local window = hl.get_active_window()
+        if window == nil or window.address == nil then
+            return
+        end
+        chosen[window.address] = not fills(window)
+        update()
+    end,
+}
+hl.bind("SUPER + M", function() NNDSK_LONE.toggle() end)
+

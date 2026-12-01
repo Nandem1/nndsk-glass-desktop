@@ -25,6 +25,7 @@ One installer takes a CachyOS *No Desktop* install to the full desktop.
   wallpaper and theme.
 - **Glass** on floating surfaces with [HyprGlass](https://github.com/hyprnux/hyprglass),
   falling back to Hyprland's Kawase blur.
+- **A lone window as a card**: alone on a workspace, an app shows as a centred card with the wallpaper around it, while browsers, editors and video players fill the screen; Super+M switches any window.
 - **Graphite everywhere**: Hyprland borders and shadows, GTK 3/4 apps (Nautilus,
   dark by default), Kitty, folder icons, one palette in `chezmoi/.chezmoidata.toml`.
 - **Installer** (`nndsk`, Go): packages, Quickshell rebuilt for the installed
@@ -63,6 +64,7 @@ and `./nndsk`. Details, text-mode options and every step on its own:
 | Super+Space | Spotlight |
 | Super+Return / E / W | Terminal / Files / Browser |
 | Super+Q / F | Close / Fullscreen |
+| Super+M | A window alone: centred card ↔ fill the screen |
 | Alt+Tab | Window switcher (release Alt to pick) |
 | Super+1…5 · Super+Shift+1…5 | Go to / send to workspace on this monitor |
 | Ctrl+Alt+Tab | Next monitor |
