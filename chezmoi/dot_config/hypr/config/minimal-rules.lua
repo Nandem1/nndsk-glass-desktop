@@ -12,15 +12,19 @@ rule({ match = { content = "game" }, workspace = gaming })
 rule({ match = { class = games }, workspace = gaming })
 rule({ match = { xdg_tag = "^(.*game.*)$" }, workspace = gaming,
     content = "game", fullscreen_state = 2, sync_fullscreen = true })
+-- La ventana del juego (en mosaico) a pantalla completa. Solo las no flotantes:
+-- los menús, avisos y textos de ayuda de Wine son flotantes, comparten clase y
+-- título con el juego y se estirarían al tamaño del monitor.
 rule({
-    match = { class = games, title = "^(.+)$", initial_title = "negative:^(.*\\\\home\\\\.*)$" },
+    match = { class = games, title = "^(.+)$", initial_title = "negative:^(.*\\\\home\\\\.*)$", float = false },
     content = "game", decorate = false, fullscreen_state = 2, sync_fullscreen = true,
     size = { "monitor_w", "monitor_h" },
 })
--- Las ventanas sin título de un juego (lanzadores, avisos) flotan centradas.
+-- Las ventanas sin título de un juego (lanzadores, avisos) flotan donde las
+-- pone la app: centrarlas movía al medio del monitor los textos de ayuda.
 rule({
     match = { class = "^(steam_app.*)$", initial_title = "^$" },
-    workspace = gaming, float = true, center = true, fullscreen = false, fullscreen_state = 0,
+    workspace = gaming, float = true, fullscreen = false, fullscreen_state = 0,
 })
 rule({ match = { class = "^(steam)$", title = "^(Friends List)$" }, float = true })
 rule({ match = { class = "^(steam)$", title = "^(Launching\\.{3})$" }, workspace = gaming, float = true, center = true })
@@ -37,7 +41,9 @@ rule({ match = { float = true }, persistent_size = true })
 rule({ match = { class = "^(.*[Cc]alc.*)$" }, float = true,
     size = { "max(monitor_w, monitor_h)*0.17", "min(monitor_w, monitor_h)*0.43" } })
 rule({ match = { class = "^(.*[Ll]auncher.*)$" }, float = true })
-rule({ match = { class = "^(.*\\.exe)$", float = true }, center = true, fullscreen_state = 0 })
+-- Programas de Windows fuera de Steam: sus ventanas flotantes (diálogos,
+-- menús) quedan donde las pone Wine, sin pantalla completa.
+rule({ match = { class = "^(.*\\.exe)$", float = true }, fullscreen_state = 0 })
 
 local floating = {
     { class = "^(kvantummanager|qt[56]ct|nwg-look)$" },
