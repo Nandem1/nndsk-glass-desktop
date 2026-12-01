@@ -1,0 +1,20 @@
+/* Nautilus 51 marks its main window as .view and uses an overlay split view. */
+window.view overlay-split-view {
+    --window-bg-color: {{ .graphite.colors.content }};
+    --view-bg-color: {{ .graphite.colors.content }};
+    --headerbar-bg-color: {{ .graphite.colors.content }};
+    --headerbar-backdrop-color: {{ .graphite.colors.content }};
+    --sidebar-bg-color: {{ .graphite.colors.sidebar }};
+    --sidebar-backdrop-color: {{ .graphite.colors.sidebar }};
+    --sidebar-border-color: {{ .graphite.colors.panel }};
+}
+
+window.view overlay-split-view > .sidebar,
+window.view overlay-split-view > .sidebar headerbar {
+    background-color: {{ .graphite.colors.sidebar }};
+}
+
+.nautilus-list-view columnview,
+.nautilus-list-view listview {
+    background-color: {{ .graphite.colors.content }};
+}

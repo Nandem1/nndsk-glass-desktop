@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+"""greetd simulado para probar el login sin tocar el greetd real.
+
+Uso: tests/fake-greetd SOCKET CONTRASEÑA REGISTRO
+Habla el protocolo IPC de greetd (u32 de longitud + JSON) en SOCKET, pide una
+contraseña secreta, acepta solo CONTRASEÑA y anota en REGISTRO cada petición,
+incluida la sesión que se pide lanzar (start_session).
+"""
+
+import json
+import os
+import socket
+import struct
+import sys
+
+path, password, log_path = sys.argv[1:4]
+
+
+def send(conn, message):
+    data = json.dumps(message).encode()
+    conn.sendall(struct.pack("=I", len(data)) + data)
+
+
+def receive(conn):
+    header = conn.recv(4, socket.MSG_WAITALL)
+    if len(header) < 4:
+        return None
+    (length,) = struct.unpack("=I", header)
+    return json.loads(conn.recv(length, socket.MSG_WAITALL))
+
+
+if os.path.exists(path):
+    os.unlink(path)
+server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+server.bind(path)
+server.listen(4)
+with open(log_path, "a", buffering=1) as log:
+    while True:
+        conn, _ = server.accept()
+        with conn:
+            while (request := receive(conn)) is not None:
+                kind = request.get("type")
+                shown = dict(request)
+                if "response" in shown:
+                    shown["response"] = "***"
+                log.write(json.dumps(shown) + "\n")
+                if kind == "create_session":
+                    send(conn, {"type": "auth_message", "auth_message_type": "secret", "auth_message": "Password: "})
+                elif kind == "post_auth_message_response":
+                    if request.get("response") == password:
+                        send(conn, {"type": "success"})
+                    else:
+                        send(conn, {"type": "error", "error_type": "auth_error", "description": "Authentication failure"})
+                elif kind in ("start_session", "cancel_session"):
+                    send(conn, {"type": "success"})
+                else:
+                    send(conn, {"type": "error", "error_type": "error", "description": "unknown request"})

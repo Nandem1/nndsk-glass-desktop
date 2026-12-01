@@ -1,0 +1,71 @@
+-- HyprGlass for the floating shell surfaces. packages/build-hyprglass installs
+-- the plugin for the running Hyprland version; without it the Kawase layer
+-- rules remain.
+--
+-- Hyprland loads plugins after parsing and then runs this file again. Call
+-- hl.plugin.load on every run, guarded only by the file existing: Hyprland
+-- skips a plugin that is already loaded. Guarding on hl.plugin.hyprglass
+-- recursed until Hyprland crashed (2026-11-29), because the namespace is not
+-- visible yet during that second run. Tested nested: startup, reloads,
+-- autoreload, missing file and first load during a reload.
+local plugin = (os.getenv("HOME") or "") .. "/.local/lib/nndsk/hyprglass.so"
+local file = io.open(plugin, "rb")
+if file then
+    file:close()
+    hl.plugin.load(plugin)
+end
+
+local glass = hl.plugin.hyprglass
+if not glass then
+    return
+end
+
+glass.config({
+    enabled = false,
+    layers = { enabled = true, live_resample = true, live_resample_fps = 24 },
+})
+
+glass.preset("nndsk-glass", {
+    blur_strength = 0.5,
+    blur_iterations = 2,
+    edge_height = 12,
+    edge_thickness_px = 10,
+    refraction_strength = 0.65,
+    chromatic_aberration = 0.0,
+    fresnel_strength = 0.20,
+    specular_strength = 0.36,
+    fresnel_reflection = 0.24,
+    lens_distortion = 0.0,
+    tint_color = 0xa9b7ce00,
+    brightness = 1.04,
+    contrast = 1.0,
+    saturation = 0.95,
+    adaptive_dim = 0.03,
+    glass_opacity = 0.90,
+    bevel_strength = 0.22,
+    bevel_size = 2.0,
+})
+
+-- Each namespace uses the shape the shell already draws in QML.
+for _, namespace in ipairs({
+    "minimal-desktop-launcher",
+    "minimal-desktop-volume",
+    "minimal-desktop-notifications",
+    "minimal-desktop-session",
+    "minimal-desktop-clipboard",
+    "minimal-desktop-wallpapers",
+    "minimal-desktop-control",
+    "minimal-desktop-notification-center",
+    "minimal-desktop-switcher",
+    "minimal-desktop-traymenu",
+    "minimal-desktop-tooltip",
+    "minimal-desktop-dock",
+    "minimal-desktop-dockmenu",
+}) do
+    glass.layer(namespace, {
+        preset = "nndsk-glass",
+        mask_mode = "contour",
+        mask_threshold = 0.10,
+        mask_feather = 0.08,
+    })
+end

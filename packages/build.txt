@@ -1,0 +1,16 @@
+# Para compilar el instalador (go) y recompilar Quickshell (rebuild-quickshell)
+# y HyprGlass (build-hyprglass).
+base-devel
+git
+go
+cmake
+ninja
+cli11
+vulkan-headers
+cpptrace
+qt6-shadertools
+spirv-tools
+wayland-protocols
+pkgconf
+pixman
+libdrm

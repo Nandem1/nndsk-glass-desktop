@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Compila HyprGlass contra el Hyprland instalado y lo deja en ~/.local/lib/nndsk.
+#
+# Los plugins de Hyprland deben compilarse con la misma versión del compositor.
+# Hyprland rechaza un plugin de otra versión y el perfil vuelve a Kawase, así
+# que tras actualizar Hyprland hay que repetir este script (nndsk
+# --preview avisa). Se ejecuta como usuario normal y no usa sudo.
+set -euo pipefail
+
+repository=https://github.com/hyprnux/hyprglass.git
+commit=309fffbbbbaac5f1c32791594d4e6e2d73d4ceca   # probado con Hyprland 0.57.2
+target_dir="$HOME/.local/lib/nndsk"
+
+[ "$(id -u)" -ne 0 ] || { echo "Ejecuta build-hyprglass como usuario normal." >&2; exit 1; }
+for tool in git make g++ pkg-config wayland-scanner; do
+    command -v "$tool" >/dev/null || { echo "Falta $tool para compilar HyprGlass." >&2; exit 2; }
+done
+
+hyprland=$(pkg-config --modversion hyprland)
+installed=$(pacman -Q hyprland | awk '{print $2}')
+[ "${installed%%-*}" = "$hyprland" ] || {
+    echo "Los encabezados ($hyprland) no coinciden con Hyprland instalado ($installed)." >&2; exit 1; }
+
+work=${1:-$(mktemp -d -t nndsk-hyprglass.XXXXXX)}
+mkdir -p "$work"
+cd "$work"
+[ -d hyprglass/.git ] || git clone -q "$repository" hyprglass
+cd hyprglass
+git fetch -q origin
+git checkout -q --force --detach "$commit"
+git clean -qfdx
+
+echo "Compilando HyprGlass ${commit:0:7} contra Hyprland $hyprland en $work/hyprglass"
+make -j"$(nproc)" HYPRGLASS_VERSION="${commit:0:7}" >/dev/null
+make test >/dev/null
+
+mkdir -p "$target_dir"
+install -m 0755 hyprglass.so "$target_dir/.hyprglass.so.new"
+mv -f "$target_dir/.hyprglass.so.new" "$target_dir/hyprglass.so"
+printf '%s\n' "$installed" > "$target_dir/hyprglass.hyprland-version"
+echo "Instalado: $target_dir/hyprglass.so (Hyprland $installed)"
+echo "Hyprland lo carga al recargar la configuración: hyprctl reload"

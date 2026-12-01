@@ -1,0 +1,62 @@
+-- Load after CachyOS binds once Quickshell and hypridle own the session.
+local function replace(key, dispatcher, options)
+    hl.unbind(key)
+    hl.bind(key, dispatcher, options or {})
+end
+
+replace("SUPER + Space", hl.dsp.exec_cmd(
+    [=[exec quickshell --path "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/minimal-desktop" ipc call launcher toggle]=]
+))
+replace("SUPER + L", hl.dsp.exec_cmd("exec loginctl lock-session"))
+{{- if eq .switcher.modifier "ALT" }}
+replace("SUPER + Tab", hl.dsp.window.cycle_next())
+{{- else }}
+replace("ALT + Tab", hl.dsp.window.cycle_next())
+{{- end }}
+-- Selector de ventanas ([switcher] modifier en .chezmoidata.toml): Mod+Tab avanza,
+-- Mod+Shift+Tab retrocede y soltar Mod elige. La liberación no consume la tecla,
+-- así que las aplicaciones siguen recibiéndola.
+{{- $mod := .switcher.modifier }}
+{{- $key := ternary "Super_L" "Alt_L" (eq $mod "SUPER") }}
+local qs = [=[exec quickshell --path "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/minimal-desktop" ipc call switcher ]=]
+replace("{{ $mod }} + Tab", hl.dsp.exec_cmd(qs .. "next"))
+replace("{{ $mod }} + SHIFT + Tab", hl.dsp.exec_cmd(qs .. "previous"))
+replace("{{ $mod }} + {{ $key }}", hl.dsp.exec_cmd(qs .. "commit"), { release = true, non_consuming = true })
+replace("SUPER + V", hl.dsp.exec_cmd(
+    [=[exec quickshell --path "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/minimal-desktop" ipc call clipboard toggle]=]
+))
+replace("SUPER + SHIFT + W", hl.dsp.exec_cmd(
+    [=[exec quickshell --path "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/minimal-desktop" ipc call wallpapers toggle]=]
+))
+replace("SUPER + X", hl.dsp.exec_cmd(
+    [=[exec quickshell --path "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/minimal-desktop" ipc call control toggle]=]
+))
+replace("SUPER + A", hl.dsp.exec_cmd(
+    [=[exec quickshell --path "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/minimal-desktop" ipc call notifications toggle]=]
+))
+replace("SUPER + ALT + C", hl.dsp.exec_cmd(
+    [=[exec quickshell --path "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/minimal-desktop" ipc call session toggle]=]
+))
+
+local volumeKeys = { locked = true, repeating = true }
+local mediaKeys = { locked = true }
+
+replace("XF86AudioRaiseVolume", hl.dsp.exec_cmd("exec wpctl set-volume --limit 1.0 @DEFAULT_AUDIO_SINK@ 5%+"), volumeKeys)
+replace("XF86AudioLowerVolume", hl.dsp.exec_cmd("exec wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"), volumeKeys)
+replace("XF86AudioMute", hl.dsp.exec_cmd("exec wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"), mediaKeys)
+replace("XF86AudioMicMute", hl.dsp.exec_cmd("exec wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"), mediaKeys)
+
+replace("XF86AudioPlay", hl.dsp.exec_cmd("exec playerctl play-pause"), mediaKeys)
+replace("XF86AudioPause", hl.dsp.exec_cmd("exec playerctl play-pause"), mediaKeys)
+replace("XF86AudioNext", hl.dsp.exec_cmd("exec playerctl next"), mediaKeys)
+replace("XF86AudioPrev", hl.dsp.exec_cmd("exec playerctl previous"), mediaKeys)
+
+-- These Noctalia surfaces and unsupported brightness keys have no current action.
+for _, key in ipairs({
+    "SUPER + Z",
+    "SUPER + period",
+    "XF86MonBrightnessUp",
+    "XF86MonBrightnessDown",
+}) do
+    hl.unbind(key)
+end

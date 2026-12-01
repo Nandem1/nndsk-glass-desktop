@@ -1,0 +1,92 @@
+# nndsk glass desktop
+
+Un escritorio sobrio e inspirado en macOS para **CachyOS**: Hyprland con una
+paleta graphite, vidrio solo en las superficies flotantes y un shell escrito
+desde cero en Quickshell. Un instalador lleva un CachyOS *No Desktop* al
+escritorio completo.
+
+[English](README.md)
+
+![Escritorio: el instalador en Kitty junto a Nautilus, con la barra y el Dock](docs/capturas/escritorio.png)
+
+| Spotlight | Bloqueo |
+| --- | --- |
+| ![Spotlight buscando aplicaciones](docs/capturas/spotlight.png) | ![Pantalla de bloqueo con el fondo desenfocado y la hora](docs/capturas/bloqueo.png) |
+
+## Qué incluye
+
+- **Shell** (Quickshell/QML): barra superior con espacios de trabajo, CPU, GPU y
+  RAM, bandeja, volumen y hora; un Dock con apps fijadas; Spotlight; centro de
+  control; notificaciones con historial; selector de ventanas; historial del
+  portapapeles; selector de fondos; menú de sesión.
+- **Bloqueo y login** con el mismo diseño: fondo desenfocado, hora, avatar y
+  contraseña. El login funciona sobre greetd y se mantiene al día con tu fondo y
+  tu tema.
+- **Vidrio** en las superficies flotantes con
+  [HyprGlass](https://github.com/hyprnux/hyprglass) y, si no está, el
+  desenfoque Kawase de Hyprland.
+- **Graphite en todo**: bordes y sombras de Hyprland, apps GTK 3 y 4 (Nautilus,
+  oscuro por defecto), Kitty e iconos de carpeta, con una sola paleta en
+  `chezmoi/.chezmoidata.toml`.
+- **Instalador** (`nndsk`, en Go): paquetes, Quickshell recompilado para el Qt
+  instalado, HyprGlass compilado para el Hyprland instalado, perfil, sesión y
+  login, con progreso, registro completo, respaldos y restauración.
+  `nndsk doctor` revisa el sistema tras las actualizaciones.
+
+## Instalación
+
+Parte de un CachyOS recién instalado con **No Desktop**, con tu usuario en la
+consola de texto y conexión a internet.
+
+```bash
+sudo pacman -S --needed git go
+git clone https://github.com/Nandem1/nndsk-glass-desktop.git ~/Projects/minimal-desktop
+cd ~/Projects/minimal-desktop
+go build -C installer -o ../nndsk ./cmd/nndsk
+./nndsk
+```
+
+Elige **Instalar todo**. Pide tu contraseña una vez, actualiza el sistema,
+instala todo (unos cinco minutos, la mayor parte compilando Quickshell) y
+ofrece reiniciar para entrar con el login nuevo.
+
+Para tener `nndsk` como paquete, con `nndsk doctor` tras actualizar Qt o
+Hyprland: `cd packaging && makepkg -si`. Detalles, opciones de texto y cada paso
+por separado: [docs/INSTALL.md](docs/INSTALL.md).
+
+## Atajos
+
+| Teclas | Acción |
+| --- | --- |
+| Super+Espacio | Spotlight |
+| Super+Enter / E / W | Terminal / Archivos / Navegador |
+| Super+Q / F | Cerrar / Pantalla completa |
+| Alt+Tab | Selector de ventanas (soltar Alt elige) |
+| Super+1…5 · Super+Shift+1…5 | Ir a / enviar al espacio de este monitor |
+| Ctrl+Alt+Tab | Monitor siguiente |
+| Super+X · Super+A | Centro de control · Notificaciones |
+| Super+V · Super+Shift+W | Portapapeles · Fondos |
+| Super+L · Super+Alt+C | Bloquear · Menú de sesión |
+| Impr · Super+Impr | Captura de una región · del monitor |
+
+La lista completa está en
+[`minimal-keys.lua`](chezmoi/dot_config/hypr/config/minimal-keys.lua) y en los
+módulos `minimal-*` que lo acompañan.
+
+## Si algo falla
+
+[docs/RECOVERY.md](docs/RECOVERY.md): cómo entrar a una consola de texto, volver
+al login anterior, desactivar HyprGlass tras una actualización de Hyprland y
+restaurar los respaldos que `nndsk` guarda de todo lo que cambia.
+
+## Créditos
+
+Hecho con [Hyprland](https://hypr.land), [Quickshell](https://quickshell.org),
+[HyprGlass](https://github.com/hyprnux/hyprglass), [chezmoi](https://chezmoi.io),
+[greetd](https://sr.ht/~kennylevinsen/greetd/) y Bubble Tea y Lip Gloss de
+[Charm](https://charm.sh), sobre [CachyOS](https://cachyos.org). HyprGlass y
+Quickshell se descargan y compilan en tu equipo; no vienen incluidos.
+
+## Licencia
+
+[MIT](LICENSE).

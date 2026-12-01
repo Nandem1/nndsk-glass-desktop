@@ -1,0 +1,52 @@
+# Paquete local del instalador y el perfil nndsk. Desde esta carpeta:
+#   makepkg -si
+# Empaqueta el último commit del repositorio (git archive), no cambios sin guardar.
+
+pkgname=nndsk
+pkgver=r0
+pkgrel=1
+pkgdesc='Instalador y perfil de escritorio nndsk para CachyOS (Hyprland, Quickshell)'
+arch=(x86_64)
+url='https://github.com/Nandem1/nndsk-glass-desktop'
+license=('MIT')
+depends=(chezmoi dbus dconf glibc pacman systemd)
+makedepends=(git go)
+options=(!debug)
+
+_repo() { realpath "$startdir/.."; }
+
+pkgver() {
+  cd "$(_repo)"
+  printf 'r%s.%s' "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
+}
+
+prepare() {
+  rm -rf "$srcdir/nndsk"
+  mkdir -p "$srcdir/nndsk"
+  git -C "$(_repo)" archive HEAD | tar -x -C "$srcdir/nndsk"
+  cd "$srcdir/nndsk/installer"
+  export GOPATH="$srcdir/gopath"
+  go mod download
+}
+
+build() {
+  cd "$srcdir/nndsk/installer"
+  export GOPATH="$srcdir/gopath" CGO_ENABLED=0
+  export GOFLAGS="-trimpath -mod=readonly -modcacherw"
+  go build -ldflags "-X main.version=$pkgver" -o "$srcdir/nndsk-bin" ./cmd/nndsk
+}
+
+check() {
+  cd "$srcdir/nndsk/installer"
+  export GOPATH="$srcdir/gopath" CGO_ENABLED=0
+  go test ./...
+}
+
+package() {
+  install -Dm755 "$srcdir/nndsk-bin" "$pkgdir/usr/bin/nndsk"
+  install -dm755 "$pkgdir/usr/share/nndsk"
+  cp -a --no-preserve=ownership "$srcdir/nndsk/"{chezmoi,packages,system} "$pkgdir/usr/share/nndsk/"
+  install -Dm644 "$srcdir/nndsk/packaging/nndsk-doctor.hook" "$pkgdir/usr/share/libalpm/hooks/nndsk-doctor.hook"
+  install -Dm644 "$srcdir/nndsk/docs/"*.md -t "$pkgdir/usr/share/doc/nndsk/"
+  install -Dm644 "$srcdir/nndsk/LICENSE" "$pkgdir/usr/share/licenses/nndsk/LICENSE"
+}

@@ -1,0 +1,28 @@
+import QtQuick
+import Quickshell
+
+QtObject {
+    readonly property color surface: "{{ .graphite.colors.panel }}"
+    readonly property color floatingGlass: Qt.alpha(surface, {{ .graphite.glass.floatingOpacity }})
+    readonly property bool lightBar: Quickshell.env("NND_SK_LIGHT_BAR") === "1"
+    readonly property color barForeground: lightBar ? "{{ .graphite.colors.darkText }}" : textPrimary
+    readonly property color notificationGlass: Qt.alpha(surface, {{ .graphite.glass.notificationOpacity }})
+    readonly property color glassReflection: Qt.alpha(textPrimary, {{ .graphite.glass.reflectionOpacity }})
+    readonly property color glassInnerEdge: Qt.alpha("{{ .graphite.colors.shadow }}", {{ .graphite.glass.reflectionOpacity }})
+    readonly property color volumeGlass: Qt.alpha(surface, {{ .graphite.glass.volumeOpacity }})
+    readonly property color strongGlassEdge: Qt.alpha(textPrimary, {{ .graphite.glass.strongEdgeOpacity }})
+    readonly property color glassEdge: Qt.alpha(textPrimary, {{ .graphite.glass.edgeOpacity }})
+    readonly property color stroke: "{{ .graphite.colors.border }}"
+    readonly property int launcherRadius: {{ .graphite.geometry.launcherRadius }}
+    readonly property color textPrimary: "{{ .graphite.colors.text }}"
+    readonly property color textSecondary: "{{ .graphite.colors.mutedText }}"
+    readonly property color accent: "{{ .graphite.colors.accent }}"
+    readonly property color accentRose: "{{ .graphite.colors.accentRose }}"
+    readonly property int barHeight: {{ .graphite.geometry.barHeight }}
+    readonly property int workspacesPerMonitor: {{ .workspaces.perMonitor }}
+    readonly property var dockPinned: [{{ range $i, $id := .dock.pinned }}{{ if $i }}, {{ end }}"{{ $id }}"{{ end }}]
+    readonly property int dockIconSize: {{ .dock.iconSize }}
+    readonly property string dockStyle: "{{ .dock.style }}"
+    readonly property int inset: {{ .graphite.geometry.barInset }}
+    readonly property string fontFamily: "{{ .graphite.font.family }}"
+}

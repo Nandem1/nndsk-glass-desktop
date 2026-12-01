@@ -1,0 +1,41 @@
+general {
+    immediate_render = true
+    disable_screencopy = true
+    ignore_empty_input = true
+}
+
+animations {
+    enabled = false
+}
+
+background {
+    monitor =
+    color = rgb({{ trimPrefix "#" .graphite.colors.content }})
+}
+
+input-field {
+    monitor =
+    size = 270, 46
+    outline_thickness = 1
+    rounding = {{ .graphite.geometry.windowRadius }}
+    outer_color = rgb({{ trimPrefix "#" .graphite.colors.border }})
+    inner_color = rgb({{ trimPrefix "#" .graphite.colors.panel }})
+    font_color = rgb({{ trimPrefix "#" .graphite.colors.text }})
+    check_color = rgb({{ trimPrefix "#" .graphite.colors.accent }})
+    fail_color = rgb({{ trimPrefix "#" .graphite.colors.accentRose }})
+    fade_on_empty = false
+    placeholder_text = Contraseña
+    position = 0, -80
+    halign = center
+    valign = center
+}
+
+label {
+    monitor =
+    text = $TIME
+    color = rgb({{ trimPrefix "#" .graphite.colors.text }})
+    font_size = 54
+    position = 0, 24
+    halign = center
+    valign = center
+}

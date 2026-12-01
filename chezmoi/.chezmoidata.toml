@@ -1,0 +1,50 @@
+[graphite.colors]
+panel = "#1D1C22"
+content = "#19181E"
+sidebar = "#15141A"
+text = "#E4E1E7"
+darkText = "#121217"
+mutedText = "#A4A0AB"
+accent = "#8794B5"
+accentRose = "#BB8599"
+border = "#383641"
+shadow = "#08070C"
+folder = "#D2CFD6"
+
+[graphite.font]
+# Fuente de la interfaz del shell (paquete noto-fonts en required.txt).
+family = "Noto Sans"
+
+[graphite.geometry]
+windowRadius = 13
+launcherRadius = 18
+windowBorder = 1
+shadowRange = 24
+barHeight = 30
+barInset = 12
+terminalPadding = 14
+
+[graphite.glass]
+floatingOpacity = 0.58
+volumeOpacity = 0.38
+notificationOpacity = 0.42
+reflectionOpacity = 0.12
+strongEdgeOpacity = 0.38
+edgeOpacity = 0.20
+
+[workspaces]
+# Espacios por monitor. La barra muestra 1..N en cada monitor.
+perMonitor = 5
+
+[switcher]
+# Tecla que mantiene abierto el selector de ventanas: "ALT" (Alt_L) o "SUPER" (Super_L).
+modifier = "ALT"
+
+[dock]
+# Apps ancladas al Dock por defecto (ids de .desktop). Los cambios del usuario
+# se guardan en ~/.local/state/nndsk/dock.json.
+pinned = ["org.gnome.Nautilus", "zen", "kitty", "discord", "steam"]
+iconSize = 40
+# "plain": iconos tal cual (los cuadrados con esquinas redondeadas).
+# "plates": todos sobre una placa redondeada, como en macOS.
+style = "plain"

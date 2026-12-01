@@ -1,0 +1,16 @@
+[Unit]
+Description=Clipboard history for the nndsk desktop
+PartOf=graphical-session.target
+After=graphical-session.target
+ConditionEnvironment=WAYLAND_DISPLAY
+
+[Service]
+Type=exec
+# cliphist skips entries that password managers mark as sensitive.
+ExecStart=/usr/bin/wl-paste --watch /usr/bin/cliphist -max-items 200 store
+Restart=on-failure
+RestartSec=2s
+Slice=session.slice
+
+[Install]
+WantedBy=graphical-session.target

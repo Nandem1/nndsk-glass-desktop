@@ -1,0 +1,7 @@
+# Binario del instalador, compilado desde installer/
+/nndsk
+
+# Construcción local del paquete
+/packaging/src/
+/packaging/pkg/
+/packaging/*.pkg.tar.*

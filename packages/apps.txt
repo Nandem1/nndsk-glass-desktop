@@ -1,0 +1,7 @@
+# Apps a las que apuntan los atajos (minimal-apps.lua) y el Dock por defecto.
+kitty
+nautilus
+zen-browser-bin
+gnome-text-editor
+gnome-calculator
+btop

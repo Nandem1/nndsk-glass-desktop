@@ -1,0 +1,106 @@
+#!/usr/bin/env python3
+"""Mide CPU y memoria de los procesos del escritorio durante un intervalo.
+
+Uso: scripts/measure-session [segundos] (por defecto 60). Solo lee /proc y
+/sys; no cambia nada. La CPU es el promedio del intervalo en % de un núcleo
+(100 % = un hilo completo), como en top. PSS reparte la memoria compartida.
+"""
+
+import os
+from pathlib import Path
+import sys
+import time
+
+# Procesos del escritorio que interesan, por nombre de ejecutable.
+WATCH = ["Hyprland", "quickshell", "hyprpaper", "hypridle", "hyprpolkitagent",
+         "wl-paste", "cliphist", "noctalia", "xdg-desktop-portal-hyprland", "pipewire", "wireplumber"]
+CLOCK = os.sysconf("SC_CLK_TCK")
+PAGE = os.sysconf("SC_PAGE_SIZE")
+
+
+def user_processes():
+    uid = os.getuid()
+    for entry in Path("/proc").iterdir():
+        if entry.name.isdigit():
+            try:
+                if entry.stat().st_uid == uid:
+                    yield int(entry.name)
+            except OSError:
+                continue
+
+
+def name_of(pid):
+    try:
+        return Path(f"/proc/{pid}/comm").read_text().strip()
+    except OSError:
+        return ""
+
+
+def cpu_ticks(pid):
+    try:
+        fields = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()
+        return int(fields[11]) + int(fields[12])  # utime + stime
+    except (OSError, IndexError, ValueError):
+        return None
+
+
+def memory(pid):
+    rss = pss = 0
+    try:
+        for line in Path(f"/proc/{pid}/smaps_rollup").read_text().splitlines():
+            key, _, value = line.partition(":")
+            if key == "Rss":
+                rss = int(value.split()[0])
+            elif key == "Pss":
+                pss = int(value.split()[0])
+    except OSError:
+        pass
+    return rss, pss
+
+
+def gpu_busy():
+    for card in Path("/sys/class/drm").glob("card[0-9]*/device/gpu_busy_percent"):
+        try:
+            return int(card.read_text())
+        except (OSError, ValueError):
+            continue
+    return None
+
+
+def main():
+    seconds = float(sys.argv[1]) if len(sys.argv) > 1 else 60.0
+    watched = {pid: name_of(pid) for pid in user_processes() if name_of(pid) in WATCH}
+    start = {pid: cpu_ticks(pid) for pid in watched}
+    total_start = sum(int(x) for x in Path("/proc/stat").read_text().split("\n")[0].split()[1:9])
+    gpu_samples = []
+    began = time.monotonic()
+    while time.monotonic() - began < seconds:
+        value = gpu_busy()
+        if value is not None:
+            gpu_samples.append(value)
+        time.sleep(1)
+    elapsed = time.monotonic() - began
+    total_end = sum(int(x) for x in Path("/proc/stat").read_text().split("\n")[0].split()[1:9])
+
+    rows = []
+    for pid, name in watched.items():
+        end = cpu_ticks(pid)
+        if start[pid] is None or end is None:
+            continue
+        cpu = 100 * (end - start[pid]) / CLOCK / elapsed
+        rss, pss = memory(pid)
+        rows.append((name, pid, cpu, rss / 1024, pss / 1024))
+    rows.sort(key=lambda row: -row[2])
+
+    print(f"Intervalo: {elapsed:.0f} s · procesos del usuario: {sum(1 for _ in user_processes())} · "
+          f"CPU total del sistema: {100 * (total_end - total_start) / CLOCK / elapsed / os.cpu_count():.1f} % "
+          f"de {os.cpu_count()} hilos")
+    if gpu_samples:
+        print(f"GPU ocupada: media {sum(gpu_samples) / len(gpu_samples):.0f} %, máx. {max(gpu_samples)} %")
+    print(f"{'Proceso':<30} {'PID':>7} {'CPU %':>7} {'RSS MiB':>9} {'PSS MiB':>9}")
+    for name, pid, cpu, rss, pss in rows:
+        print(f"{name:<30} {pid:>7} {cpu:>7.1f} {rss:>9.0f} {pss:>9.0f}")
+
+
+if __name__ == "__main__":
+    main()

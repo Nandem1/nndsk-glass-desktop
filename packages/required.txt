@@ -1,0 +1,56 @@
+# Sesión, shell, login y servicios del perfil. Sin ellos el escritorio no
+# arranca desde un CachyOS sin escritorio. Se instalan con pacman --needed.
+
+# Compositor y sesión
+hyprland
+uwsm
+xdg-desktop-portal
+xdg-desktop-portal-hyprland
+xdg-desktop-portal-gtk
+xorg-xhost
+
+# Shell (Quickshell se recompila si no coincide con Qt: packages/rebuild-quickshell)
+quickshell
+qt6-wayland
+qt6-svg
+
+# Login: greetd con la pantalla de login del perfil (Quickshell, en un Hyprland mínimo)
+greetd
+
+# Bloqueo, inactividad, fondo, polkit y selector de color
+hyprlock
+hypridle
+hyprpaper
+hyprpolkitagent
+hyprpicker
+polkit
+gnome-keyring
+
+# Audio y red
+pipewire
+pipewire-pulse
+wireplumber
+networkmanager
+
+# Portapapeles, capturas, multimedia y avisos
+wl-clipboard
+cliphist
+grim
+slurp
+playerctl
+libnotify
+
+# Herramientas del instalador y del shell
+chezmoi
+python
+jq
+dconf
+pciutils
+xdg-utils
+
+# Temas, iconos, fuentes y fondos
+adwaita-icon-theme
+adw-gtk-theme
+gsettings-desktop-schemas
+noto-fonts
+noto-fonts-emoji

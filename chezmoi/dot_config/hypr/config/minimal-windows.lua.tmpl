@@ -1,0 +1,59 @@
+-- Aspecto de las ventanas: márgenes, bordes finos graphite, esquinas, sombras
+-- suaves y desenfoque. Colores y medidas de .chezmoidata.toml ([graphite]).
+hl.config({
+    general = {
+        gaps_in = 3,
+        gaps_out = 8,
+        border_size = {{ .graphite.geometry.windowBorder }},
+        resize_on_border = true, -- cambiar el tamaño arrastrando el borde
+        extend_border_grab_area = 10, -- con un margen cómodo para agarrarlo
+        col = {
+            active_border = "rgba({{ trimPrefix "#" .graphite.colors.border | lower }}b0)",
+            inactive_border = "rgba({{ trimPrefix "#" .graphite.colors.border | lower }}70)",
+        },
+    },
+    group = {
+        col = {
+            border_active = "rgba({{ trimPrefix "#" .graphite.colors.border | lower }}b0)",
+            border_inactive = "rgba({{ trimPrefix "#" .graphite.colors.border | lower }}70)",
+            border_locked_active = "rgba({{ trimPrefix "#" .graphite.colors.border | lower }}b0)",
+            border_locked_inactive = "rgba({{ trimPrefix "#" .graphite.colors.border | lower }}70)",
+        },
+        groupbar = {
+            col = {
+                active = "rgba({{ trimPrefix "#" .graphite.colors.accent | lower }}ff)",
+                inactive = "rgba({{ trimPrefix "#" .graphite.colors.border | lower }}ff)",
+                locked_active = "rgba({{ trimPrefix "#" .graphite.colors.accentRose | lower }}ff)",
+                locked_inactive = "rgba({{ trimPrefix "#" .graphite.colors.border | lower }}ff)",
+            },
+        },
+    },
+    decoration = {
+        rounding = {{ .graphite.geometry.windowRadius }},
+        active_opacity = 1,
+        inactive_opacity = 1,
+        fullscreen_opacity = 1,
+        dim_special = 0.3, -- oscurece lo de atrás cuando se abre el área especial
+        blur = {
+            size = 5,
+            passes = 4,
+            special = true,
+        },
+        shadow = {
+            enabled = true,
+            range = {{ .graphite.geometry.shadowRange }},
+            render_power = 3,
+            offset = { 0, 3 },
+            color = "rgba({{ trimPrefix "#" .graphite.colors.shadow | lower }}99)",
+            color_inactive = "rgba({{ trimPrefix "#" .graphite.colors.shadow | lower }}66)",
+        },
+    },
+})
+
+-- Sin el texto de bienvenida ni el logo que Hyprland dibuja bajo el fondo.
+hl.config({
+    misc = {
+        disable_splash_rendering = true,
+        disable_hyprland_logo = true,
+    },
+})

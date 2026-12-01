@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Recompila Quickshell contra el Qt instalado con el PKGBUILD oficial de Arch.
+#
+# Quickshell usa APIs privadas de Qt y debe compilarse con la misma versión de
+# Qt que ejecuta. Cuando el repositorio aún no publicó la recompilación, este
+# script genera un paquete local. No instala nada: imprime el comando pacman.
+# El pkgrel local (1.2) es mayor que el del repositorio (1.1) y menor que
+# la recompilación oficial esperada (2 en Arch, 2.1 en CachyOS). makepkg solo
+# admite pkgrel de la forma entero[.entero].
+set -euo pipefail
+
+packaging=https://gitlab.archlinux.org/archlinux/packaging/packages/quickshell.git
+commit=341378af3c7a59abd642842b61a2831f89220ae9   # upgpkg: 0.3.2-1
+local_pkgrel=1.2
+makedepends=(cli11 cmake ninja qt6-shadertools spirv-tools vulkan-headers wayland-protocols)
+depends=(cpptrace qt6-svg qt6-wayland)
+
+[ "$(id -u)" -ne 0 ] || { echo "Ejecuta rebuild-quickshell como usuario normal." >&2; exit 1; }
+
+missing=()
+for package in "${makedepends[@]}" "${depends[@]}"; do
+    pacman -Q -- "$package" >/dev/null 2>&1 || missing+=("$package")
+done
+if [ ${#missing[@]} -gt 0 ]; then
+    echo "Faltan dependencias de compilación. Instálalas y vuelve a ejecutar:"
+    echo "  sudo pacman -S --needed --asdeps ${missing[*]}"
+    exit 2
+fi
+
+work=${1:-$(mktemp -d -t nndsk-quickshell.XXXXXX)}
+mkdir -p "$work"
+cd "$work"
+[ -d quickshell/.git ] || git clone -q "$packaging" quickshell
+cd quickshell
+git fetch -q origin
+git checkout -q --force --detach "$commit"   # descarta ediciones de una ejecución anterior
+sed -i -e "s/^pkgrel=1$/pkgrel=$local_pkgrel/" \
+       -e "s/DISTRIBUTOR='Arch Linux'/DISTRIBUTOR='Arch Linux (recompilado para Qt local)'/" PKGBUILD
+grep -qx "pkgrel=$local_pkgrel" PKGBUILD || { echo "El PKGBUILD fijado cambió; revisa el pkgrel." >&2; exit 1; }
+
+qt=$(pacman -Q qt6-base | awk '{print $2}')
+echo "Compilando Quickshell 0.3.2-$local_pkgrel contra qt6-base $qt en $work/quickshell"
+makepkg --cleanbuild --force --noconfirm
+package=$(makepkg --packagelist | grep -v -- '-debug-' | head -1)
+echo
+echo "Paquete listo. Instálalo con:"
+echo "  sudo pacman -U $package"

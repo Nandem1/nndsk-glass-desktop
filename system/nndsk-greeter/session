@@ -1,0 +1,10 @@
+#!/bin/sh
+# Sesión del login de nndsk, que greetd ejecuta como el usuario greeter.
+# NNDSK_GREETER_DIR cambia la carpeta (para ensayos); NNDSK_GREETER_LOG=stderr
+# muestra los registros en lugar de descartarlos.
+set -eu
+dir="${NNDSK_GREETER_DIR:-/var/lib/nndsk-greeter}"
+export NNDSK_GREETER_DIR="$dir"
+# Por defecto, sin salida: evita que los mensajes se pinten sobre la consola.
+[ -n "${NNDSK_GREETER_LOG:-}" ] || exec >/dev/null 2>&1
+exec start-hyprland -- --config "$dir/hyprland.lua"

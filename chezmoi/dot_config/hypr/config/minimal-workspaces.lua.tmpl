@@ -1,0 +1,94 @@
+-- Espacios propios en cada monitor, al estilo de los Spaces de macOS.
+-- Se carga después de config.workspaces y config.binds de CachyOS.
+--
+-- Los monitores se ordenan de izquierda a derecha al leer la configuración:
+-- el primero tiene los espacios 1..N, el segundo N+1..2N, y así. La barra de
+-- cada monitor los muestra siempre como 1..N. Super+1..N actúa sobre el
+-- monitor donde está el ratón, no sobre el que tiene el foco del teclado.
+local PER_MONITOR = {{ .workspaces.perMonitor }}
+
+local function digit(n)
+    return "code:" .. (n == 0 and 19 or (9 + n))
+end
+
+local function ordered_monitors()
+    local monitors = {}
+    for _, monitor in ipairs(hl.get_monitors() or {}) do
+        if monitor.enabled ~= false and not monitor.is_mirror then
+            table.insert(monitors, monitor)
+        end
+    end
+    table.sort(monitors, function(a, b)
+        if a.x == b.x then return a.y < b.y end
+        return a.x < b.x
+    end)
+    return monitors
+end
+
+local function base_for(name)
+    for index, monitor in ipairs(ordered_monitors()) do
+        if monitor.name == name then
+            return (index - 1) * PER_MONITOR
+        end
+    end
+    return 0
+end
+
+local function replace(key, action)
+    hl.unbind(key)
+    hl.bind(key, action)
+end
+
+-- Reglas: cada espacio vive en su monitor y existe aunque esté vacío. Al leer
+-- la configuración durante el arranque aún no hay monitores, así que el reparto
+-- se repite al empezar la sesión y cada vez que cambia la distribución.
+local function apply_rules()
+    for index, monitor in ipairs(ordered_monitors()) do
+        for n = 1, PER_MONITOR do
+            hl.workspace_rule({
+                workspace = tostring((index - 1) * PER_MONITOR + n),
+                monitor = monitor.name,
+                persistent = true,
+                default = n == 1,
+            })
+        end
+    end
+end
+
+apply_rules()
+hl.on("hyprland.start", apply_rules)
+hl.on("monitor.added", apply_rules)
+hl.on("monitor.layout_changed", apply_rules)
+
+-- Funciones de los atajos, también accesibles con hyprctl eval para probarlas.
+NNDSK_WORKSPACES = {
+    per_monitor = PER_MONITOR,
+    base_for = base_for,
+    -- Espacio N del monitor bajo el ratón.
+    go = function(n)
+        local monitor = hl.get_monitor_at_cursor()
+        if monitor then
+            hl.dispatch(hl.dsp.focus({ workspace = base_for(monitor.name) + n }))
+        end
+    end,
+    -- Lleva la ventana activa al espacio N del monitor bajo el ratón.
+    send = function(n)
+        local monitor = hl.get_monitor_at_cursor()
+        if monitor then
+            hl.dispatch(hl.dsp.window.move({ workspace = base_for(monitor.name) + n }))
+        end
+    end,
+}
+
+for n = 1, math.min(PER_MONITOR, 10) do
+    local key = digit(n % 10)
+    replace("SUPER + " .. key, function() NNDSK_WORKSPACES.go(n) end)
+    replace("SUPER + SHIFT + " .. key, function() NNDSK_WORKSPACES.send(n) end)
+end
+
+-- Cambiar de monitor: Ctrl+Alt+Tab pasa al siguiente; Super+Alt+flechas elige lado.
+replace("CONTROL + ALT + Tab", hl.dsp.focus({ monitor = "+1" }))
+replace("SUPER + ALT + Left", hl.dsp.focus({ monitor = "l" }))
+replace("SUPER + ALT + Right", hl.dsp.focus({ monitor = "r" }))
+replace("SUPER + ALT + SHIFT + Left", hl.dsp.window.move({ monitor = "l" }))
+replace("SUPER + ALT + SHIFT + Right", hl.dsp.window.move({ monitor = "r" }))

@@ -1,0 +1,70 @@
+# Recuperación
+
+Qué hacer si algo del perfil falla. Casi todo se arregla desde una consola de
+texto (TTY), sin escritorio.
+
+## Entrar a una TTY
+
+Pulsa **Ctrl+Alt+F3** e inicia sesión con tu usuario. Para volver a la pantalla
+gráfica, **Ctrl+Alt+F1**. Si `nndsk` está instalado como paquete, el comando es
+`nndsk`; si lo compilaste desde el repositorio, `~/Projects/minimal-desktop/nndsk`
+(en los ejemplos, `nndsk`).
+
+## El login no aparece o no deja entrar
+
+```bash
+nndsk --restore-login
+sudo systemctl restart greetd
+```
+
+Vuelve al login que había antes de instalar el del perfil (guardado en
+`/etc/greetd/config.toml.antes-de-nndsk`) y retira el vigilante
+`nndsk-greeter-sync`. Para volver al login del perfil: `nndsk --setup-login`.
+
+## Hyprland no arranca después de actualizarlo
+
+HyprGlass, el plugin del vidrio, se compila para una versión concreta de
+Hyprland. Si Hyprland se actualizó y el escritorio no arranca, desactívalo:
+
+```bash
+mv ~/.local/lib/nndsk/hyprglass.so ~/.local/lib/nndsk/hyprglass.so.disabled
+```
+
+Sin él, las superficies flotantes usan el desenfoque Kawase. Para recuperarlo,
+recompílalo con `packages/build-hyprglass` (o `nndsk` → «Instalar todo») y
+borra el archivo `.disabled`. `nndsk doctor` avisa cuando no coincide.
+
+## La barra, el Dock o los paneles no aparecen
+
+El shell es Quickshell y debe estar compilado para el Qt instalado. Tras
+actualizar Qt, `nndsk doctor` lo indica; «Instalar todo» lo recompila. Para ver
+qué pasó:
+
+```bash
+systemctl --user status minimal-desktop-quickshell
+journalctl --user -b -u minimal-desktop-quickshell --no-pager | tail -40
+systemctl --user restart minimal-desktop-quickshell
+```
+
+## Deshacer el perfil o la sesión
+
+Cada vez que `nndsk` aplica el perfil o la sesión guarda un respaldo en
+`~/.local/state/nndsk-install/respaldo-*`. Desde la interfaz: `nndsk` →
+«Restaurar un respaldo». Desde una TTY:
+
+```bash
+ls -t ~/.local/state/nndsk-install/          # el más reciente arriba
+nndsk --restore ~/.local/state/nndsk-install/respaldo-session-XXXXXX
+nndsk --restore ~/.local/state/nndsk-install/respaldo-profile-XXXXXX
+```
+
+Restaura primero el de la sesión y después el del perfil; el instalador rechaza
+el orden inverso. Si `--restore` se niega porque cambiaste esos archivos después,
+el mensaje dice cuál: compáralo con `diff -u` contra la copia en `files/` del
+respaldo antes de decidir.
+
+## Registros
+
+Cada ejecución de la interfaz deja un registro completo en
+`~/.local/state/nndsk-install/registro-*.log` (se guardan los últimos diez).
+Inclúyelo si informas de un problema.

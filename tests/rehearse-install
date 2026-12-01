@@ -1,0 +1,186 @@
+#!/usr/bin/env bash
+# Ensaya el instalador nndsk en un destino temporal con archivos de entrada como los
+# de un CachyOS recién instalado. No toca el directorio personal ni su dconf:
+# las preferencias van a un bus D-Bus propio con la base dconf dentro del destino.
+set -euo pipefail
+
+repo=$(cd "$(dirname "$0")/.." && pwd)
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+export XDG_STATE_HOME="$work/state" GIO_USE_VFS=local
+dest="$work/home"
+pass=0
+
+ok() { pass=$((pass + 1)); printf 'ok   %s\n' "$1"; }
+fail() { printf 'FALLO %s\n' "$1" >&2; exit 1; }
+# NNDSK_INSTALLER elige el binario a ensayar; si no, se compila el de installer/.
+if [ -z "${NNDSK_INSTALLER:-}" ]; then
+    go build -C "$repo/installer" -o "$work/nndsk" ./cmd/nndsk
+    NNDSK_INSTALLER="$work/nndsk"
+fi
+install() { "$NNDSK_INSTALLER" --destination "$dest" "$@"; }
+dconf_read() {
+    XDG_CONFIG_HOME="$dest/.config" XDG_RUNTIME_DIR=$(mktemp -d -p "$work") \
+        dbus-run-session -- dconf 2>/dev/null read "$1"
+}
+tree_digest() {
+    (cd "$dest" && find . -path ./.config/dconf -prune -o -print0 | sort -z |
+        xargs -0 stat -c '%n %a %F' && find . -path ./.config/dconf -prune -o -type f -print0 |
+        sort -z | xargs -0 sha256sum && find . -type l -printf '%p -> %l\n' | sort)
+}
+backup_from() { sed -n 's/^Respaldo: //p' "$1"; }
+
+fresh() {
+    rm -rf "$dest" && mkdir -p "$dest/.config/hypr/config" "$dest/.config/gtk-4.0" "$dest/.config/kitty"
+    printf -- '-- CachyOS Hyprland Configuration\n\nrequire("config.autostart")\nrequire("config.decorations")\nrequire("config.variables")\nrequire("config.binds")\nrequire("config.workspaces")\n' \
+        > "$dest/.config/hypr/hyprland.lua"
+    printf 'hl.on("hyprland.start", function ()\n    hl.exec_cmd("noctalia")\n    hl.exec_cmd("xhost +SI:localuser:root")\nend)\n' \
+        > "$dest/.config/hypr/config/autostart.lua"
+    printf 'TERMINAL     = "kitty"\nFILE_MANAGER = "dolphin"\nBROWSER      = "firefox"\n' \
+        > "$dest/.config/hypr/config/variables.lua"
+    printf '@import url("noctalia.css");\n' > "$dest/.config/gtk-4.0/gtk.css"
+    printf 'font_size 11\n\ninclude themes/noctalia.conf\n' > "$dest/.config/kitty/kitty.conf"
+    printf '[Default Applications]\ninode/directory=org.kde.dolphin.desktop;\ntext/plain=org.gnome.TextEditor.desktop;\n' \
+        > "$dest/.config/mimeapps.list"
+    chmod 600 "$dest/.config/kitty/kitty.conf"
+    printf 'wallpaper {\n    monitor =\n    path = /srv/propio.jpg\n}\n' > "$dest/.config/hypr/hyprpaper.conf"
+}
+
+fresh
+before=$(tree_digest)
+
+install --preview > "$work/preview"
+grep -q '^+require("config.minimal-workspaces")' "$work/preview" || fail "la vista previa no muestra el hyprland.lua del perfil"
+grep -q "icon-theme: (sin definir) -> 'Nndsk-Graphite'" "$work/preview" || fail "la vista previa no muestra dconf"
+[ "$(tree_digest)" = "$before" ] || fail "la vista previa modificó el destino"
+ok "vista previa sin escritura"
+
+if install --activate > /dev/null 2> "$work/early"; then fail "activó la sesión sin el perfil aplicado"; fi
+grep -q 'Ejecuta primero --apply' "$work/early" || fail "mensaje de activación anticipada"
+[ "$(tree_digest)" = "$before" ] || fail "la activación rechazada modificó el destino"
+ok "activación rechazada antes de --apply"
+
+# Un config/local.lua roto: Hyprland lo rechaza antes de tocar nada.
+printf 'hl.monitor({ output = \n' > "$dest/.config/hypr/config/local.lua"
+if install --apply > /dev/null 2> "$work/broken"; then fail "aplicó una configuración que Hyprland rechaza"; fi
+grep -q 'Hyprland rechazó' "$work/broken" || fail "mensaje de verificación"
+rm "$dest/.config/hypr/config/local.lua"
+[ "$(tree_digest)" = "$before" ] || fail "la verificación fallida modificó el destino"
+ok "Hyprland verifica la configuración antes de aplicarla"
+
+install --apply > "$work/apply"
+backup=$(backup_from "$work/apply")
+lua="$dest/.config/hypr/hyprland.lua"
+cmp -s "$lua" "$repo/chezmoi/dot_config/hypr/hyprland.lua" || fail "hyprland.lua no es el del perfil"
+grep -qx 'FILE_MANAGER = "nautilus --new-window"' "$dest/.config/hypr/config/minimal-apps.lua" || fail "FILE_MANAGER"
+# Los módulos de la plantilla de CachyOS (autostart con Noctalia, variables con
+# Dolphin) quedan en disco pero el hyprland.lua del perfil ya no los carga.
+! grep -qE 'require\("config\.(autostart|variables|binds)"\)' "$lua" || fail "hyprland.lua aún carga módulos de la plantilla"
+! grep -rq 'noctalia' "$dest/.config/hypr/config/"minimal-*.lua || fail "un módulo del perfil arranca Noctalia"
+grep -q '^-- hl.monitor' "$dest/.config/hypr/config/local.lua" || fail "local.lua sin plantilla"
+[ "$(tail -1 "$dest/.config/gtk-4.0/gtk.css")" = '@import url("nndsk-nautilus.css");' ] || fail "import GTK"
+[ "$(tail -1 "$dest/.config/kitty/kitty.conf")" = 'include nndsk-graphite.conf' ] || fail "include Kitty"
+[ "$(stat -c %a "$dest/.config/kitty/kitty.conf")" = 600 ] || fail "permisos de kitty.conf"
+grep -qx 'inode/directory=org.gnome.Nautilus.desktop' "$dest/.config/mimeapps.list" || fail "carpetas"
+grep -qx 'text/plain=org.gnome.TextEditor.desktop;' "$dest/.config/mimeapps.list" || fail "otras asociaciones"
+for module in minimal-windows.lua; do [ -f "$dest/.config/hypr/config/$module" ] || fail "$module"; done
+[ -f "$dest/.config/gtk-4.0/nndsk-nautilus.css" ] && [ -f "$dest/.config/kitty/nndsk-graphite.conf" ] || fail "archivos importados"
+[ "$(dconf_read /org/gnome/desktop/interface/icon-theme)" = "'Nndsk-Graphite'" ] || fail "dconf icon-theme"
+[ "$(dconf_read /org/gnome/nautilus/list-view/default-zoom-level)" = "'small'" ] || fail "dconf zoom"
+grep -q '/srv/propio.jpg' "$dest/.config/hypr/hyprpaper.conf" || fail "se reemplazó el fondo elegido"
+[ "$(head -1 "$dest/.config/hypr/hyprpaper.conf")" = "splash = false" ] || fail "hyprpaper sin splash = false"
+ok "aplicación de archivos, entradas y preferencias"
+
+applied=$(tree_digest)
+install --apply > "$work/second"
+grep -q 'ya coincide' "$work/second" || fail "la segunda ejecución propuso cambios"
+[ "$(tree_digest)" = "$applied" ] || fail "la segunda ejecución modificó el destino"
+[ "$(grep -c 'nndsk-graphite' "$dest/.config/kitty/kitty.conf")" = 1 ] || fail "include duplicado"
+ok "segunda ejecución sin cambios"
+
+wants="$dest/.config/systemd/user/graphical-session.target.wants"
+install --preview-session > "$work/session-preview"
+grep -q 'enlace .*hypridle.service: (no existe) -> /usr/lib/systemd/user/hypridle.service' "$work/session-preview" \
+    || fail "vista previa sin unidades"
+[ "$(tree_digest)" = "$applied" ] || fail "la vista previa de sesión modificó el destino"
+ok "vista previa de sesión sin escritura"
+
+install --activate > "$work/activate"
+session_backup=$(backup_from "$work/activate")
+grep -q -- "--restore $session_backup" "$work/activate" || fail "la activación no indica la vuelta atrás"
+cmp -s "$lua" "$repo/chezmoi/dot_config/hypr/hyprland.lua" || fail "la activación tocó hyprland.lua"
+for unit in hyprpolkitagent hyprpaper hypridle; do
+    [ "$(readlink "$wants/$unit.service")" = "/usr/lib/systemd/user/$unit.service" ] || fail "enlace $unit"
+done
+[ "$(readlink "$wants/minimal-desktop-quickshell.service")" = "$dest/.config/systemd/user/minimal-desktop-quickshell.service" ] \
+    || fail "enlace de Quickshell"
+[ -f "$(readlink "$wants/minimal-desktop-quickshell.service")" ] || fail "la unidad de Quickshell no existe"
+[ "$(readlink "$wants/nndsk-clipboard.service")" = "$dest/.config/systemd/user/nndsk-clipboard.service" ] \
+    || fail "enlace del portapapeles"
+[ -f "$(readlink "$wants/nndsk-clipboard.service")" ] || fail "la unidad del portapapeles no existe"
+ok "activación: cinco unidades, sin tocar la configuración"
+
+activated=$(tree_digest)
+install --activate > "$work/activate-again"
+grep -q 'ya coincide' "$work/activate-again" && [ "$(tree_digest)" = "$activated" ] || fail "segunda activación"
+ok "segunda activación sin cambios"
+
+# Un respaldo del perfil tomado con la sesión ya activa se restaura sin desactivarla.
+sed -i '/nndsk-nautilus.css/d' "$dest/.config/gtk-4.0/gtk.css"
+cp "$dest/.config/gtk-4.0/gtk.css" "$work/gtk-before"
+install --apply > "$work/reapply"
+install --restore "$(backup_from "$work/reapply")" > /dev/null || fail "no restauró un respaldo con la sesión activa"
+cmp -s "$dest/.config/gtk-4.0/gtk.css" "$work/gtk-before" || fail "el respaldo con la sesión activa no recuperó gtk.css"
+install --apply > /dev/null
+[ "$(tree_digest)" = "$activated" ] || fail "no se recuperó el estado activado"
+ok "respaldo del perfil restaurable con la sesión activa"
+
+
+if install --restore "$backup" 2> "$work/order"; then fail "restauró el perfil con la sesión activa"; fi
+grep -q 'restaura primero' "$work/order" || fail "mensaje de orden de restauración"
+ok "el perfil no se restaura antes que la sesión"
+
+install --restore "$session_backup" > /dev/null
+[ "$(tree_digest)" = "$applied" ] || fail "la vuelta atrás de sesión no recuperó el estado"
+[ ! -e "$wants" ] || fail "quedó la carpeta de unidades"
+ok "vuelta atrás de sesión byte a byte"
+
+echo '# cambio posterior' >> "$dest/.config/kitty/kitty.conf"
+if install --restore "$backup" 2> "$work/conflict"; then fail "restauró sobre un cambio posterior"; fi
+grep -q 'kitty.conf' "$work/conflict" || fail "conflicto sin nombre de archivo"
+sed -i '$d' "$dest/.config/kitty/kitty.conf"
+XDG_CONFIG_HOME="$dest/.config" XDG_RUNTIME_DIR=$(mktemp -d -p "$work") \
+    dbus-run-session -- dconf 2>/dev/null write /org/gnome/nautilus/list-view/default-zoom-level "'large'"
+if install --restore "$backup" 2> "$work/conflict"; then fail "restauró sobre un cambio de dconf"; fi
+grep -q 'default-zoom-level' "$work/conflict" || fail "conflicto dconf sin clave"
+XDG_CONFIG_HOME="$dest/.config" XDG_RUNTIME_DIR=$(mktemp -d -p "$work") \
+    dbus-run-session -- dconf 2>/dev/null write /org/gnome/nautilus/list-view/default-zoom-level "'small'"
+ok "restauración rechazada ante cambios posteriores"
+
+install --restore "$backup" > /dev/null
+[ "$(tree_digest)" = "$before" ] || fail "la restauración no recuperó los archivos"
+[ -z "$(dconf_read /org/gnome/desktop/interface/icon-theme)" ] || fail "icon-theme debía quedar sin definir"
+[ -z "$(dconf_read /org/gnome/nautilus/list-view/default-zoom-level)" ] || fail "zoom debía quedar sin definir"
+ok "restauración byte a byte y dconf sin definir"
+
+# Fallo parcial: un dconf que rechaza la última clave tras escribir las demás.
+mkdir -p "$work/bin"
+real_dconf=$(command -v dconf)
+printf '#!/bin/sh\ncase "$*" in *write*default-zoom-level*) exit 1;; esac\nexec %s "$@"\n' "$real_dconf" > "$work/bin/dconf"
+chmod +x "$work/bin/dconf"
+XDG_CONFIG_HOME="$dest/.config" XDG_RUNTIME_DIR=$(mktemp -d -p "$work") \
+    dbus-run-session -- dconf 2>/dev/null write /org/gnome/desktop/interface/icon-theme "'Papirus'"
+before=$(tree_digest)
+if PATH="$work/bin:$PATH" install --apply > /dev/null 2>&1; then fail "la aplicación debía fallar"; fi
+[ "$(tree_digest)" = "$before" ] || fail "los archivos no volvieron al estado previo"
+[ "$(dconf_read /org/gnome/desktop/interface/icon-theme)" = "'Papirus'" ] || fail "icon-theme previo no restaurado"
+ok "fallo parcial restaura archivos y valor previo de dconf"
+
+fresh
+rm "$dest/.config/kitty/kitty.conf"
+ln -s /dev/null "$dest/.config/kitty/kitty.conf"
+if install --preview > /dev/null 2> "$work/link"; then fail "aceptó un enlace como entrada"; fi
+grep -q 'no enlaces' "$work/link" || fail "mensaje de enlace"
+ok "rechazo de enlaces como entradas"
+
+echo "$pass pruebas superadas"

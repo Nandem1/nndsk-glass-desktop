@@ -1,0 +1,3 @@
+# Apps personales ancladas en el Dock. No son necesarias para el perfil.
+steam
+discord

@@ -1,0 +1,10 @@
+# Graphite surfaces and text. Load after the base color scheme.
+background {{ .graphite.colors.content }}
+foreground {{ .graphite.colors.text }}
+cursor {{ .graphite.colors.text }}
+cursor_text_color {{ .graphite.colors.content }}
+selection_background {{ .graphite.colors.border }}
+selection_foreground {{ .graphite.colors.text }}
+background_opacity 1.0
+cursor_trail 0
+window_padding_width {{ .graphite.geometry.terminalPadding }}

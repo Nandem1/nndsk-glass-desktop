@@ -1,0 +1,248 @@
+# Perfil de escritorio de nndsk
+
+Este inventario registra las elecciones del perfil y su estado en el equipo de prueba. El objetivo visual es un escritorio graphite de ventanas sobrias, inspirado en la captura de referencia.
+
+| Componente | Elección | Estado |
+| --- | --- | --- |
+| Sistema | CachyOS con Hyprland y configuración compatible con la versión instalada | Hyprland 0.57.2 usa Lua en el equipo de prueba |
+| Sesión y login | Integración UWSM y greeter provistos por CachyOS | Activos mediante UWSM y greetd con Noctalia Greeter |
+| Shell | Quickshell con QML propio | Barra de prueba con reloj, espacios, bandeja, lanzador, volumen y estado de red. Probada en dos salidas de Hyprland anidado. Pendiente comprobar iconos y menús con una aplicación de bandeja. Noctalia sigue a cargo de la sesión habitual. Pendiente validar Quickshell con un paquete compilado para el Qt instalado |
+| Gestor de archivos | Nautilus (Files / Archivos) | Instalado y activo. `xdg-open` abrió una carpeta con Nautilus y la configuración cargada de Super+E apunta a `nautilus --new-window` |
+| Terminal | Kitty como terminal de trabajo y recuperación | Super+Enter verificado. Perfil graphite aprobado. El fondo comparte el tono del panel de archivos de Nautilus |
+| Portales y audio | Portales Hyprland/GTK y PipeWire/WirePlumber de CachyOS | Activos. Selector de archivos, teclas de volumen e indicador de Noctalia probados. El prototipo de Quickshell lee el volumen de PipeWire en ambas salidas. El OSD propio pasó una prueba de volumen, silencio y foco con una salida virtual. Pendiente activarlo con las teclas de volumen en la sesión habitual |
+| Bloqueo, suspensión, fondo y notificaciones | hyprlock, hypridle, hyprpaper y las notificaciones de Quickshell en el perfil objetivo | Fondo en dos salidas y bloqueo visual verificados en Hyprland anidado. Pendientes autenticación y suspensión reales. Noctalia presta estas funciones en la sesión habitual |
+
+## Preferencias visuales
+
+La fuente de colores y medidas es [`chezmoi/.chezmoidata.toml`](../chezmoi/.chezmoidata.toml). Chezmoi renderiza las plantillas para Hyprland, Quickshell, GTK4, Kitty y el icono de carpeta. `content` es el fondo compartido por Kitty y el panel de archivos. `sidebar` y `panel` conservan sus tonos propios.
+
+- Ventanas graphite opacas, con sombras suaves, esquinas de 13 px y un borde discreto de 1 px. Perfil de decoración aplicado como prueba en la sesión real.
+- Nautilus en vista de lista. El zoom configurado es `small`, el menor expuesto por Nautilus. El objetivo es reducir ligeramente más el tamaño percibido de los iconos.
+- Carpetas e iconos de archivos en gris claro, con la misma dirección visual para el resto del escritorio. La prueba aplica el tema de iconos GTK `Nndsk-Graphite`, con un glifo de carpeta gris claro más pequeño dentro del mismo espacio de lista e iconos base heredados de Adwaita. Tamaño y contraste aprobados en Nautilus. Ampliar la cobertura solo donde aporte coherencia.
+- Encabezado compacto, barra lateral y área de contenido con una diferencia sutil de tono. En Nautilus 51, la prueba usa `#15141A` para la barra lateral y `#19181E` para el contenido. La hoja `nndsk-nautilus.css` se importa al final de `gtk-4.0/gtk.css`, después del tema activo. Contraste aprobado en la sesión habitual. Verificar los selectores tras actualizaciones de Nautilus o libadwaita.
+- Kitty con fondo graphite opaco, texto claro, margen interior de 14 px y cursor sin estela. El archivo `nndsk-graphite.conf` se incluye después del esquema base para conservar los colores ANSI actuales.
+- Registrar las pantallas del equipo en el baseline y configurar su distribución como dato local. El perfil base debe poder aplicarse con otros conectores, frecuencias y escalas.
+
+## Fondo, bloqueo y suspensión
+
+- El fondo inicial es `~/Pictures/Wallpapers/wallpaper.jpg`, de una colección libre e incluido en el perfil (`create_wallpaper.jpg`). chezmoi lo crea solo si falta, así que un fondo propio con ese nombre no se pisa. Hyprpaper lo usa en todas las salidas hasta que el selector (Super+Shift+W) elija otro. El login lo copia si `hyprpaper.conf` no indica otro.
+- Hyprlock muestra reloj y contraseña sobre graphite opaco desde el inicio. En la prueba anidada recibió la confirmación de bloqueo para dos salidas. La copia temporal del ejecutable carecía del archivo PAM que instala el paquete. Quedan pendientes el desbloqueo con autenticación y el acceso desde TTY.
+- Hypridle solicita el bloqueo a logind antes de suspender y usa el modo que espera a que Wayland confirme el bloqueo. Se añadió un bloqueo tras diez minutos de inactividad como valor inicial. La prueba leyó el archivo sin errores y validó la selección de ese modo en un bus privado. Queda pendiente comprobar la suspensión y reanudación con logind real.
+- En la migración, usar una sola instancia de las unidades de usuario `hypridle.service` y `hyprpaper.service` suministradas por los paquetes, ligadas a `graphical-session.target`. Adaptar Super+L a `loginctl lock-session` cuando hypridle esté activo y probado. El cambio de arranque se hará junto con la retirada del shell Noctalia. El greeter se mantiene.
+
+## Atajos al migrar
+
+`config/minimal-shell-binds.lua` se carga después de los atajos generales (`minimal-keys`). Super+Espacio abre Spotlight, Super+L solicita el bloqueo a logind y Super+Tab pasa a la ventana siguiente. Las teclas de volumen y silencio usan WirePlumber. Las multimedia usan Playerctl y requieren que la aplicación exponga MPRIS.
+
+Se verificó que el módulo reemplaza los atajos sin duplicarlos. En un PipeWire privado, la salida de prueba subió del 30 al 35 %, volvió al 30 % y se silenció. Quedan por comprobar las teclas físicas, el micrófono y un reproductor con MPRIS. Los atajos de Noctalia para ajustes, centro de control, emoji, sesión, fondos, portapapeles y notificaciones se retiran al migrar hasta que exista un equivalente. Las teclas de brillo quedan pendientes de un dispositivo y método compatibles.
+
+## Aplicaciones abiertas desde el lanzador
+
+En una sesión UWSM, el lanzador abre cada aplicación con `uwsm app -- <id>.desktop`, en su propia unidad bajo `app-graphical.slice`. Antes las aplicaciones nacían dentro de `minimal-desktop-quickshell.service`. El 29 de noviembre, un reinicio del shell cerró así Dead by Daylight, Steam y Discord. Una prueba anidada verificó que la aplicación lanzada queda en su propia unidad y sigue viva al cerrarse Quickshell. Fuera de UWSM se usa el método de Quickshell.
+
+**Regla de trabajo.** Los cambios se construyen y prueban en Hyprland anidado. Se aplican a la sesión real solo cuando el usuario lo indica o al reiniciar. Reiniciar `minimal-desktop-quickshell.service` cierra las aplicaciones abiertas antes de esta corrección.
+
+## Menú de sesión
+
+El icono de encendido al final de la barra y Super+Alt+C, el mismo atajo que usaba Noctalia, abren un panel de vidrio bajo el extremo derecho de la barra. Ofrece Bloquear (`loginctl lock-session`), Suspender (`systemctl suspend`), Cerrar sesión (`uwsm stop`), Reiniciar y Apagar. Las tres últimas piden una segunda pulsación. Se maneja con las flechas, Enter y Escape, y se cierra al pulsar fuera. Usa HyprGlass, con Kawase como respaldo. Con `NND_SK_SESSION_DRYRUN=1` solo registra el comando.
+
+Se probó en Hyprland anidado con el modo de ensayo: la confirmación, los comandos y la navegación con el teclado. Después se aplicó a la sesión real y se comprobaron el atajo y el vidrio.
+
+## Portapapeles
+
+`nndsk-clipboard.service` guarda el historial con `wl-paste --watch cliphist store`, hasta 200 entradas. cliphist omite lo que un gestor de contraseñas marca como sensible (`CLIPBOARD_STATE`). Super+V, el mismo atajo de Noctalia, abre un panel de vidrio como el lanzador. Se puede buscar y moverse con las flechas. Enter copia la entrada elegida al portapapeles para pegarla con Ctrl+V, y Supr la borra del historial. Las imágenes aparecen como «Imagen PNG · ancho×alto · tamaño».
+
+Se probó en Hyprland anidado con un historial aislado: dos textos, una imagen y un texto marcado como sensible, que no se guardó. También se comprobaron la búsqueda, la copia (verificada con `wl-paste`) y el borrado. La unidad se habilita en `--activate`.
+
+## Selector de fondos
+
+Super+Shift+W, el atajo de Noctalia, abre un panel de vidrio con miniaturas de `~/Pictures/Wallpapers` (JPG, PNG o WebP), cuatro por fila. La carpeta se puede cambiar con `NND_SK_WALLPAPERS`. Las miniaturas se decodifican a tamaño reducido y de forma asíncrona. Las flechas, Enter y el clic eligen. El fondo cambia en vivo con `hyprctl hyprpaper wallpaper` y se guarda en `hyprpaper.conf`, que es del usuario: chezmoi solo lo crea si falta (`create_`). El fondo actual se marca con un borde claro. Las rutas con comas se muestran atenuadas y no se aplican, porque hyprctl separa los argumentos por comas. El perfil crea la carpeta con un `.keep` vacío.
+
+Se probó en Hyprland anidado con un hyprpaper propio. Se comprobaron la carpeta con enlaces simbólicos y espacios, el cambio en vivo (`listactive`), el archivo escrito, la marca del fondo actual y el bloqueo de rutas con comas.
+
+## Centro de control
+
+Super+X, el atajo de Noctalia, o un clic en el volumen de la barra abren un panel de vidrio bajo el extremo derecho de la barra. Tiene tres secciones:
+
+- **Sonido:** silencio, volumen y la lista de salidas con su nombre corto (`node.nick`), por ejemplo «LG ULTRAGEAR» o «HyperX Quadcast». Al elegir una, pasa a ser la predeterminada.
+- **Micrófono:** lo mismo para las entradas.
+- **Red:** solo el estado.
+
+No incluye Wi-Fi ni Bluetooth, porque el usuario no los usa en este equipo.
+
+Se probó en Hyprland anidado conectado a un PipeWire privado (`PIPEWIRE_RUNTIME_DIR`, estado y configuración propios, bus D-Bus aparte). WirePlumber tenía desactivados los monitores de ALSA, Bluetooth y cámaras, y los dispositivos eran nodos nulos. Se verificaron con `wpctl` el cambio de salida, el volumen y el silencio del micrófono. El PipeWire real quedó intacto durante la prueba, con un juego en marcha.
+
+## Centro de notificaciones y avisos
+
+Tomado de una captura del Mac del usuario. El centro no tiene panel de fondo: el título «Centro de notificaciones» va sobre el fondo de pantalla, con un botón × circular de vidrio que borra todo. Cada aviso es una tarjeta de vidrio suelta (`NotificationTile.qml`). Lleva el icono de la aplicación, el título en negrita, la hora relativa a la derecha («Ahora», «Hace 5 min», «Ayer», «Hace 2 días») y el texto en hasta tres líneas. Al pasar el puntero aparece una × en la esquina superior izquierda. Los avisos de una misma aplicación se apilan y se despliegan al pulsarlos, con «Mostrar menos» y una × para borrar el grupo. Un clic en la hora de la barra o Super+A, el atajo de Noctalia, abren el centro. Mientras está abierto, los avisos emergentes se ocultan.
+
+Los avisos emergentes usan la misma tarjeta, con 360 px de ancho y alineados con el centro. El más reciente va arriba y se muestran hasta tres. Las acciones aparecen como pastillas pequeñas de vidrio. Pasar el puntero detiene la expiración.
+
+El historial (`NotificationHistory.qml`) guarda hasta 100 avisos en memoria y no escribe su contenido en disco. Se pierde al reiniciar el shell.
+
+Se probó en Hyprland anidado con un bus D-Bus propio, para no competir con el dueño real de `org.freedesktop.Notifications`. Se comprobaron los avisos emergentes, el orden, las acciones con `notify-send -A`, el centro plegado y un grupo desplegado.
+
+## Espacios y monitores
+
+`minimal-workspaces.lua` da a cada monitor sus propios espacios, al estilo de los Spaces de macOS. Se carga después de `config.workspaces` para imponerse a sus reglas. Los monitores se ordenan de izquierda a derecha al leer la configuración: el primero tiene los espacios 1..N y el segundo N+1..2N. El valor de N está en `[workspaces] perMonitor` de `.chezmoidata.toml` y vale 5. La barra de cada monitor los numera siempre como 1..N. El activo va en una pastilla sutil, los que tienen ventanas en opacidad normal y los vacíos atenuados. Se cambian con un clic o con la rueda sobre los números. El espacio `gaming` de CachyOS no cambia.
+
+| Atajo | Acción |
+| --- | --- |
+| Super+1…5 | Espacio N **del monitor bajo el ratón** |
+| Super+Shift+1…5 | Llevar la ventana a ese espacio |
+| Ctrl+Alt+Tab | Pasar al siguiente monitor |
+| Super+Alt+←/→ | Enfocar el monitor de ese lado |
+| Super+Alt+Shift+←/→ | Llevar la ventana al monitor de ese lado |
+
+Reemplaza los atajos Super+1/2/3 y Super+Shift+1/2/3 de CachyOS, que apuntaban a monitores con nombre vacío. Se probó en Hyprland anidado con dos salidas. Se comprobaron el reparto 1–5 y 6–10 sobre reglas como las de CachyOS, Super+N según el monitor bajo el cursor, Super+Shift+N, Ctrl+Alt+Tab, que hubiera un solo atajo por combinación y la barra. Si se conecta otro monitor, el reparto se recalcula al recargar Hyprland.
+
+## Selector de ventanas
+
+Tecla + Tab abre en el monitor activo una tira de vidrio con los iconos de las ventanas de ambos monitores, ordenadas por uso reciente, como el Cmd+Tab de macOS. La tecla está en `[switcher] modifier` de `.chezmoidata.toml`: `ALT` o `SUPER`. El usuario eligió `ALT`, así que Alt+Tab abre el selector y Super+Tab mantiene el cambio instantáneo. Ya viene marcada la ventana anterior, así que una pulsación rápida vuelve a la última. Tab avanza, Shift+Tab retrocede, Escape cancela y al soltar la tecla se enfoca la elegida. El título de la marcada aparece debajo. La otra combinación con Tab conserva el cambio instantáneo de ventana de antes (`cycle_next`).
+
+El orden reciente lo lleva el propio selector al cambiar la ventana activa, porque `refreshToplevels()` es asíncrono. Los iconos salen del `appId` de Wayland, con la clase de Hyprland como respaldo. Hyprland avisa de que se soltó la tecla con un atajo de liberación que no la consume. El panel también lo detecta si tiene el teclado. Como el panel toma el teclado en exclusiva, se cancela solo tras 10 s sin actividad. El foco se aplica 40 ms después de cerrar, porque antes Hyprland lo devolvía a la ventana anterior. El puntero no cambia la selección: si el panel aparecía bajo el ratón, marcaba otro icono.
+
+Se probó en Hyprland anidado por IPC: un Alt+Tab, dos seguidos, Alt+Tab+Tab, Alt+Shift+Tab y Escape. `wtype` no dispara atajos de Hyprland, así que la liberación física de la tecla queda pendiente de una prueba manual.
+
+## Detalle del monitor de sistema
+
+Al dejar el puntero sobre CPU, GPU o RAM aparece un globo de vidrio (`BarTooltip.qml`) con el detalle de esa métrica, como en el Monitor de Actividad de macOS. El ToolTip de Qt quedaba recortado dentro de la barra de 30 px.
+
+- **CPU:** modelo, uso, núcleos e hilos, temperatura del paquete y del núcleo más caliente, frecuencia media frente a la máxima, y carga media.
+- **GPU:** nombre según lspci, uso, reloj, temperaturas del borde, de unión y de la memoria, VRAM, consumo y ventilador.
+- **RAM:** en uso, disponible, en caché, memoria comprimida por zram (original frente a comprimida, con su algoritmo), swap y presión de memoria. La presión sale de PSI `some avg10`: baja por debajo del 10 %, media por debajo del 40 % y alta por encima.
+
+Los datos detallados solo se leen mientras hay un globo abierto (`SystemStats.detailed`). Sin él se mantiene la lectura básica cada 2 s.
+
+## Dock
+
+Una cápsula de vidrio (iconos de 40 px centrados, 10 px entre ellos) centrada abajo en cada monitor (`Dock.qml`), con una zona reservada para que Hyprland no coloque ventanas debajo. Los juegos a pantalla completa lo cubren. Contiene:
+
+- **Apps ancladas** en su orden y, tras un separador, las abiertas sin anclar. Un punto marca las abiertas y es más claro en la activa.
+- **Clic:** abre la app con `uwsm app`, va a su última ventana o, si ya está activa, pasa a la siguiente. El clic central abre otra ventana.
+- **Clic derecho** (`DockMenu.qml`): las ventanas abiertas (la activa con •), «Nueva ventana», las acciones del `.desktop`, «Mantener en el Dock» o «Quitar del Dock», y «Salir», que cierra sus ventanas.
+- **Anclar desde Spotlight:** clic derecho en un resultado («… está en el Dock») o arrastrarlo hasta el Dock, que se resalta al recibirlo.
+
+Las ancladas por defecto están en `[dock] pinned` de `.chezmoidata.toml`: Nautilus, Zen, Kitty, Discord y Steam. Los cambios del usuario se guardan en `~/.local/state/nndsk/dock.json`. Los juegos de Steam sin `.desktop` usan el icono `steam_icon_<id>`. Los iconos cuadrados (juegos de Steam y apps sin `.desktop`) se recortan con esquinas redondeadas. Con `[dock] style = "plates"`, todos los iconos van sobre una placa redondeada de vidrio claro, como en macOS. El valor por defecto es `"plain"`, el que eligió el usuario tras verlo en su escritorio.
+
+Se probó en Hyprland anidado con un bus D-Bus y un `XDG_STATE_HOME` propios. Se comprobaron la lista de apps y ventanas, el clic, anclar y quitar (con `dock.json` escrito), el menú y la zona reservada: las ventanas terminan en y=407 y el Dock empieza en y=436. El arrastre entre Spotlight y el Dock cruza dos superficies de Wayland y no se pudo probar sin un puntero real. El clic derecho en Spotlight es la vía segura.
+
+## Bloqueo y login
+
+El bloqueo (`LockScreen.qml`) y el login (`greeter.qml`) comparten diseño, como en macOS. Muestran el fondo desenfocado con la hora grande y la fecha en español (`LockBackdrop.qml`) y una tarjeta de vidrio con avatar (`~/.face` o la inicial), nombre y una cápsula de contraseña que se sacude al rechazarla (`AuthCard.qml`).
+
+- **Bloqueo:** usa el protocolo de bloqueo de Wayland (ext-session-lock), así que si Quickshell fallara, Hyprland mantiene la sesión bloqueada. La contraseña se verifica con PAM (`/etc/pam.d/hyprlock`). hypridle bloquea con `quickshell … ipc call lock lock` y, si el shell no responde, abre hyprlock como respaldo. Así suspender nunca deja el equipo sin bloquear. Super+L sigue pasando por `loginctl lock-session`.
+- **Login:** greetd ejecuta `/var/lib/nndsk-greeter/session`, que arranca un Hyprland mínimo con `start-hyprland` (`system/nndsk-greeter/hyprland.lua`). Ese Hyprland abre `greeter.qml` y se cierra al lanzar la sesión «Hyprland (uwsm-managed)». El usuario `greeter` no puede leer la carpeta personal (700), así que `nndsk --setup-login` copia a `/var/lib/nndsk-greeter` el shell ya generado, el fondo, el avatar y los monitores de `local.lua`. Después, `nndsk-greeter-sync.path` vigila esos archivos y, cuando cambian, `nndsk-greeter-sync.service` repite la copia. El servicio de root nunca lee la carpeta personal directamente. Ejecuta `nndsk greeter-archive` con la identidad del usuario, que entrega un tar con sus propios permisos, y solo acepta archivos normales bajo `shell/` o llamados `wallpaper`, `face` o `monitors.lua`, sin rutas que escapen y con un tamaño máximo. `session`, `hyprland.lua` y `greeter.env` los escribe root desde `/usr/share/nndsk`. Solo ejecuta `/usr/bin/nndsk`, que pertenece a root. Abajo están la sesión y los botones de reiniciar y apagar, con confirmación.
+- **Detalles de Quickshell:** no avisa cuando `WlSessionLock.locked` pasa a falso, así que el estado vive en `LockScreen`. Tras un rechazo cancela la sesión de greetd sin esperar la respuesta y registra un «unexpected greetd response» inofensivo.
+
+Se probó en Hyprland anidado. El bloqueo, con configuraciones PAM de prueba (`pam_deny` y `pam_permit`) y teclas simuladas con `wtype`: rechazo, desbloqueo, nuevo bloqueo con foco en el campo y desbloqueo. El login, contra un greetd simulado (`tests/fake-greetd`) con la cadena completa (`session`, `start-hyprland`, `greeter.qml`): intento fallido, intento correcto, `start_session` con la orden de UWSM y cierre del Hyprland del login. Falta probar el login con el greetd real y la autenticación PAM real del bloqueo, que dependen del usuario.
+
+## Bandeja y texto de bienvenida
+
+Los menús de la bandeja (clic derecho, o clic izquierdo en los iconos que solo tienen menú) los dibuja el perfil en `TrayMenu.qml`. Es un panel de vidrio bajo el icono que lee las entradas por DBusMenu con `QsMenuOpener`. Muestra separadores, marcas, entradas deshabilitadas y submenús dentro del mismo panel, con «‹» para volver. No se usa el menú nativo de Qt, que exigía arrancar Quickshell en modo `QApplication` y no compartía el vidrio. Se probó en Hyprland anidado con los menús reales de Steam y Discord, sin activar ninguna entrada. Al principio, con un clic real el menú se cerraba al instante: el panel nacía con el puntero sobre la barra y el cierre al pulsar fuera (`HyprlandFocusGrab`) saltaba enseguida. Ahora ese cierre se arma 250 ms después de abrir, en todos los paneles que se abren desde la barra. El usuario confirmó que los menús funcionan.
+
+Hyprland no dibuja su texto ni su logo de fondo (`misc.disable_splash_rendering` y `disable_hyprland_logo` en `minimal-windows.lua`). La frase sobre el fondo de pantalla la dibuja hyprpaper. `nndsk` añade `splash = false` al principio de `hyprpaper.conf`, conserva el fondo elegido y crea el archivo con el fondo por defecto si falta. hyprpaper lee el archivo al arrancar.
+
+## Capturas de pantalla
+
+El módulo `config/minimal-screenshots.lua` está preparado para cargarse después de los atajos de CachyOS al migrar. `Print` abre Slurp para seleccionar una región. `Super+Print` captura el monitor enfocado. Grim escribe la imagen y wl-clipboard la publica como PNG solo al terminar. Cancelar con Esc conserva el contenido anterior del portapapeles.
+
+En Hyprland anidado se verificaron el registro de los dos atajos, la captura del monitor, una captura de geometría controlada y la cancelación real del selector. Queda por probar la selección manual y los atajos físicos al activar el perfil habitual.
+
+## Estado de red
+
+La barra lee NetworkManager a través de Quickshell. Muestra Ethernet cuando detecta un enlace cableado activo y Wi-Fi cuando hay una conexión inalámbrica activa. El texto no confunde un enlace activo con conectividad plena si NetworkManager informa acceso limitado o un portal. Se verificó Ethernet con el equipo conectado. Wi-Fi y desconexión física quedan pendientes de una prueba cuando estén disponibles.
+
+## Vidrio para el shell
+
+- Mantener Nautilus y Kitty con el fondo opaco compartido. Usar vidrio graphite para controles y superficies temporales del shell, empezando por el launcher. La barra superior es transparente, con texto claro para fondos oscuros y texto oscuro si Quickshell inicia con `NND_SK_LIGHT_BAR=1`. El dock de la referencia sirve como guía para el vidrio de las superficies flotantes.
+- **Kawase elegido para el lanzador.** Se comparó con acrílico usando Super+Espacio en la sesión real. Kawase dio el acabado más uniforme y estable según el usuario. El lanzador mantiene el tinte graphite al 58 %, 18 px de radio y un borde claro tenue. El módulo `config/minimal-launcher.lua` activa Kawase por namespace. El lanzador está en la prueba en vivo y la barra transparente se validó en Hyprland anidado con fondos de prueba claros y oscuros. [Opciones de Hyprland 0.57](https://wiki.hypr.land/0.57.0/configuring/core/config-options/#blur-variants)
+- El indicador de volumen usa una cápsula de vidrio al 38 % bajo la barra superior, con un icono de altavoz, una línea continua y el porcentaje. Mantiene el desenfoque Kawase de las superficies flotantes. Aparece al cambiar el volumen o el silencio de la salida activa y se oculta en 1,4 segundos. El módulo `config/minimal-volume.lua` activa Kawase para su capa.
+- Los avisos se apilan bajo la barra y muestran hasta tres tarjetas con icono, mensaje y acciones. El tinte graphite al 42 %, el reflejo superior y el borde fino se probaron en fondos claros y oscuros. El indicador de volumen se desplaza debajo de la pila si coinciden en el mismo monitor. El servicio solo se habilita con `NND_SK_NOTIFICATIONS=1`. En D-Bus aislado se verificaron entrega, acciones, cierre y expiración. La sesión habitual conserva a Noctalia como dueño de las notificaciones.
+- El prototipo admite `NND_SK_OPAQUE_LAUNCHER=1` al iniciar Quickshell. Queda por completar la revisión de contraste y fluidez de Kawase en ambos monitores físicos a 144 Hz antes de la migración. [Guía de materiales de Apple](https://developer.apple.com/design/human-interface-guidelines/materials)
+
+## Alternativas de refracción
+
+HyprGlass es el efecto preferido para las superficies flotantes. Kawase es el respaldo y sigue siendo el efecto activo del lanzador temporal. Se compiló [HyprGlass](https://github.com/hyprnux/hyprglass/tree/309fffbbbbaac5f1c32791594d4e6e2d73d4ceca) en un directorio temporal contra los encabezados de Hyprland 0.57.2. Las pruebas del proyecto pasaron y su diagnóstico informó coincidencia de versión y shaders listos.
+
+La comparación usó el mismo perfil de Quickshell y el mismo fondo en Hyprland anidado. El plugin se restringió al namespace de notificaciones y su configuración se aplicó con una recarga del compositor de prueba. Con el tinte original al 42 %, HyprGlass dejó pasar siluetas más definidas que Kawase y redibujó la tarjeta al mover el fondo. Se comprobó la descarga del plugin. La ventana anidada se abrió en HDMI-A-1 y la ventana de juego en DP-3 conservó el foco.
+
+La configuración opcional `config/minimal-hyprglass.lua` aplica el mismo material al lanzador, al indicador de volumen y a las notificaciones. Se carga después del plugin y conserva las reglas Kawase para cuando el plugin está ausente. Se verificaron los tres elementos juntos en HDMI, con PipeWire y D-Bus privados. A 1120 px el lanzador puede cubrir parte de un aviso. En la vista de 1520 px se mantuvieron separados. La barra superior permanece transparente. La sesión habitual aún usa Kawase y Noctalia. La medición de rendimiento a 144 Hz se pospone hasta completar el perfil, por preferencia del usuario. La compilación se volverá a comprobar cuando cambie la versión de Hyprland. [HyprLiquid](https://github.com/zaregototsukai/hyprliquid) queda como segunda alternativa sin probar.
+
+## Revisar el tema en un destino temporal
+
+Desde la raíz del repositorio, con chezmoi instalado:
+
+```bash
+preview_dir=$(mktemp -d)
+chezmoi --source "$PWD/chezmoi" --destination "$preview_dir" apply
+```
+
+Los archivos generados quedan bajo el destino temporal. Para probar el perfil de Quickshell en una sesión aislada, apuntar `quickshell --path` a `$preview_dir/.config/quickshell/minimal-desktop`. Abrir el lanzador con **Buscar** en la barra o con `quickshell --path "$preview_dir/.config/quickshell/minimal-desktop" ipc call launcher toggle`. El atajo global se integrará al migrar el shell.
+
+## Contrato de nndsk
+
+Desde la raíz del repositorio, con chezmoi disponible:
+
+```bash
+./nndsk --preview
+```
+
+El instalador trabaja en dos etapas separadas, cada una con vista previa, respaldo y restauración. Con `--destination DIRECTORIO` se puede ensayar en otro destino existente. Cada aplicación imprime la ruta de su respaldo. `--restore RUTA` recupera ese estado y se niega si detecta cambios posteriores.
+
+```bash
+./nndsk --apply                 # archivos, entradas y preferencias
+./nndsk --preview-session       # diff del cambio de sesión
+./nndsk --activate              # reemplaza el arranque de Noctalia en la próxima sesión
+./nndsk --restore /ruta/al/respaldo
+```
+
+**Perfil (`--apply`).** Escribe con chezmoi la configuración completa de Hyprland (`hyprland.lua` y todos los módulos de `hypr/config`), Quickshell, servicios y temas. Antes de escribir nada, renderiza el perfil en una carpeta temporal y ejecuta `Hyprland --verify-config`: si Hyprland lo rechaza, no aplica nada. Después edita, sin duplicar, los archivos que pertenecen al usuario:
+
+| Archivo | Cambio |
+| --- | --- |
+| `hypr/config/local.lua` | Se crea solo si falta, con la distribución de monitores de la sesión en curso. Nunca se sobrescribe |
+| `hypr/hyprpaper.conf` | `splash = false` al principio; se conserva el fondo elegido |
+| `gtk-4.0/gtk.css` | `@import url("nndsk-nautilus.css");` al final, después del tema activo |
+| `kitty/kitty.conf` | `include nndsk-graphite.conf` al final, después del esquema base |
+| `mimeapps.list` | `inode/directory=org.gnome.Nautilus.desktop` en `[Default Applications]` |
+
+También escribe en dconf `icon-theme` (`Nndsk-Graphite`) y la vista de lista pequeña de Nautilus. El respaldo guarda el valor previo de cada clave. Si la clave no estaba definida, la restauración la vuelve a dejar sin definir. En un destino distinto del directorio personal, dconf usa un bus D-Bus propio y una base dentro del destino.
+
+**Sesión (`--activate`).** Exige que el perfil ya esté aplicado. En el directorio personal también exige las unidades de los paquetes y un Quickshell compilado para el Qt instalado. Habilita para `graphical-session.target` las unidades `hyprpolkitagent`, `hyprpaper`, `hypridle`, `minimal-desktop-quickshell` y `nndsk-clipboard`, como enlaces en `graphical-session.target.wants` (igual que `systemctl --user enable`) para que el respaldo los cubra. No toca la configuración de Hyprland, que ya escribió el perfil sin Noctalia. Un respaldo del perfil anterior a las unidades no se puede restaurar mientras estén habilitadas. El procedimiento y la vuelta atrás están en [historia/MIGRATION.md](historia/MIGRATION.md).
+
+`tests/rehearse-install` ensaya ambas etapas en un directorio temporal que imita un CachyOS recién instalado, sin tocar el directorio personal ni su dconf. Cubre vista previa sin escritura, aplicación, segunda ejecución sin cambios, activación, el orden de restauración (primero la sesión y después el perfil), conflictos, fallo parcial con restauración de archivos y dconf, y rechazo de enlaces. Requiere chezmoi en `PATH`.
+
+La vista previa sobre el directorio personal del equipo de prueba no propone cambios en entradas ni en dconf porque ya se integraron a mano. Solo crearía los archivos nuevos e inertes del shell, la sesión y los servicios.
+
+## Quickshell y Qt
+
+Quickshell usa APIs privadas de Qt y debe compilarse con la misma versión de Qt que ejecuta. El paquete de los repositorios (0.3.2-1.1, compilado el 8 de octubre de 2026) se compiló con Qt 6.12.0. El equipo tiene Qt 6.12.1 y Quickshell avisa que puede fallar. El 29 de noviembre los repositorios aún no ofrecían una recompilación.
+
+`nndsk --preview` lee la versión de Qt guardada en `/usr/bin/quickshell` y avisa si no coincide con `qt6-base`. `--activate` se niega en ese caso. `packages/rebuild-quickshell` recompila el PKGBUILD oficial de Arch (fijado en la versión 0.3.2) contra el Qt instalado, como usuario normal y sin instalar nada. Usa el pkgrel local `1.2`, que reemplaza al del repositorio (1.1) y queda por debajo de la recompilación oficial esperada (2 en Arch, 2.1 en CachyOS). Repetir la comprobación tras cada actualización de Qt.
+
+## Agente polkit
+
+Noctalia enlaza `libpolkit-agent-1` y es hoy el agente de autenticación gráfico. No hay otro agente instalado. Las autenticaciones con `pkexec` de esta sesión las atendió Noctalia. Al retirarlo, el perfil usa `hyprpolkitagent`, un paquete del repositorio con su propia unidad de usuario e independiente del shell. Se habilita solo en `--activate`, así nunca hay dos agentes registrados.
+
+## Incidente con HyprGlass (29 de noviembre de 2026)
+
+`packages/build-hyprglass` compila HyprGlass 309fffb contra Hyprland 0.57.2 y lo instala en `~/.local/lib/nndsk/hyprglass.so`. Cargado con `hyprctl plugin load` en la sesión real, funcionó sin problemas. Después se añadió a `minimal-hyprglass.lua` una llamada a `hl.plugin.load`. Mientras carga plugins (`CConfigManager::handlePluginLoads`), Hyprland vuelve a ejecutar la configuración Lua. El módulo aún no veía `hl.plugin.hyprglass` y volvía a pedir la carga. La recursión desbordó la pila (SIGSEGV), primero en la sesión en vivo y luego en cada inicio de sesión.
+
+La recuperación se hizo desde la TTY3: se renombró el plugin a `hyprglass.so.disabled` y se restauró el respaldo de sesión que añadía el `require`. `Hyprland --verify-config` volvió a dar `config ok`. El módulo ya no llama a `hl.plugin.load` y `--activate` no lo carga.
+
+HyprGlass sigue aprobado como material principal. Se probaron tres variantes en un Hyprland anidado en HDMI-A-1, sin quitar el foco a la sesión:
+
+| Variante | Resultado |
+| --- | --- |
+| A. `hl.plugin.load(ruta)` sin condiciones, como indica el README de HyprGlass | Carga y configuración aplicadas, sin fallos durante 20 s |
+| B. El cargador del incidente, condicionado a que `hl.plugin.hyprglass` no exista | SIGSEGV al arrancar. Reproduce el fallo |
+| C. `hl.plugin.load(ruta)` en cada ejecución, condicionado solo a que el archivo exista | Sin fallos al arrancar, en dos recargas, en la recarga automática, sin archivo y en la primera carga durante una recarga |
+
+La condición de B recurre porque Hyprland aún no publica `hl.plugin.hyprglass` en la segunda ejecución de la configuración. Hyprland omite un plugin ya cargado, así que repetir la llamada es seguro. `minimal-hyprglass.lua` usa la variante C y `--activate` vuelve a cargarlo después de los módulos del shell. Si el archivo del plugin no existe, el perfil usa Kawase.
+
+## Configuración completa de Hyprland
+
+Desde el 30 de noviembre de 2026 el perfil es dueño de toda la configuración de Hyprland, para poder partir de un CachyOS sin escritorio. Todos los módulos son propios del perfil (`config/minimal-*`): `minimal-apps` (apps de los atajos), `minimal-session` (arranque), `minimal-behavior` (entrada, gestos, rendimiento y animaciones), `minimal-windows` (aspecto), `minimal-keys` (atajos) y `minimal-rules` (reglas de ventanas y del espacio de juegos). Al principio se partió de la plantilla de CachyOS (`cachyos-hypr-noctalia` 1.2.6, GPL-1.0-only). El 30 de noviembre de 2026 esos 11 módulos se reescribieron desde cero, con estructura y redacción propias, para publicar el proyecto bajo MIT. Se comprobó que el comportamiento no cambió: en Hyprland anidado, las mismas 99 combinaciones de teclas, animaciones, reglas de espacios y opciones efectivas; en un intérprete de Lua con un `hl` simulado, la misma acción en cada atajo. Las únicas diferencias son intencionadas: la barra de grupos pasa a la paleta graphite y se quitaron reglas sin efecto (apps de KDE que no se instalan y anulaciones de opacidad, que ya es 1). `monitors.lua` usa una regla genérica, y la distribución de cada equipo va en `config/local.lua`. `hyprland.lua` carga ese archivo solo si existe (`package.searchpath`).
+
+Se probó en Hyprland anidado con la configuración completa renderizada: `config ok`, sin errores ni atajos duplicados, con los atajos del shell cargados, espacios 1–5 desde el arranque y 6–10 al añadir una salida. Los espacios ahora se reparten también en `hyprland.start` y al cambiar los monitores: al leer la configuración durante el arranque todavía no hay monitores.
