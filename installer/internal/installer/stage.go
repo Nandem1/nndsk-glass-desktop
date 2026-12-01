@@ -670,27 +670,44 @@ func (in *Installer) reloadQuickshell(original, applied map[string]*Snapshot) {
 		return
 	}
 	_, journal := exec.LookPath("journalctl")
-	live := in.live() && journal == nil
-	for attempt := 0; attempt < 3; attempt++ {
-		time.Sleep(time.Second)
-		since := fmt.Sprintf("@%d", time.Now().Unix())
-		now := time.Now()
-		os.Chtimes(entry, now, now)
-		if !live {
-			return
-		}
-		time.Sleep(1500 * time.Millisecond)
-		log, _ := exec.Command("journalctl", "--user", "-u", ShellUnit, "--since", since, "-o", "cat", "--no-pager").Output()
-		if bytes.Contains(log, []byte("Configuration Loaded")) {
+	if !in.live() || journal != nil {
+		// Sin registro que consultar: pedir la recarga y seguir.
+		touch(entry)
+		return
+	}
+	if exec.Command("systemctl", "--user", "is-active", "--quiet", ShellUnit).Run() != nil {
+		return // El shell del perfil no está en marcha: nada que recargar.
+	}
+	// Quickshell se recarga solo al cambiar cada archivo. Basta con una recarga
+	// que termine después del último archivo escrito; si no llega, se pide.
+	written := time.Now().Add(-time.Second)
+	loaded := func() bool {
+		log, _ := exec.Command("journalctl", "--user", "-u", ShellUnit, "--since",
+			fmt.Sprintf("@%d", written.Unix()), "-o", "cat", "--no-pager").Output()
+		return bytes.Contains(log, []byte("Configuration Loaded"))
+	}
+	for attempt := 0; attempt < 4; attempt++ {
+		time.Sleep(750 * time.Millisecond)
+		if loaded() {
 			fmt.Fprintln(in.Out, "Quickshell recargó la configuración.")
 			return
 		}
-		if attempt == 0 && len(bytes.TrimSpace(log)) == 0 &&
-			exec.Command("systemctl", "--user", "is-active", "--quiet", ShellUnit).Run() != nil {
-			return // El shell del perfil no está en marcha: nada que recargar.
+		if attempt == 1 {
+			// IPC del shell (shell reload); los shells anteriores solo atienden
+			// un cambio en shell.qml.
+			written = time.Now().Add(-time.Second)
+			if exec.Command("quickshell", "--path", filepath.Join(in.Destination, profile),
+				"ipc", "call", "shell", "reload").Run() != nil {
+				touch(entry)
+			}
 		}
 	}
 	fmt.Fprintln(in.Err, "AVISO: Quickshell no confirmó la recarga. Revisa: journalctl --user -u "+ShellUnit)
+}
+
+func touch(path string) {
+	now := time.Now()
+	os.Chtimes(path, now, now)
 }
 
 // restartShell reinicia el servicio del shell solo si systemd apunta a la

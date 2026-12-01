@@ -33,6 +33,12 @@ ShellRoot {
         dock: dockModel
     }
 
+    // nndsk pide la recarga al terminar de escribir el perfil (ver reloadQuickshell).
+    IpcHandler {
+        target: "shell"
+        function reload(): void { Quickshell.reload(false) }
+    }
+
     IpcHandler {
         target: "launcher"
         function toggle(): void { launcher.toggle() }
