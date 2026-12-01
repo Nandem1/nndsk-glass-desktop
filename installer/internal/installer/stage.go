@@ -698,6 +698,7 @@ func (in *Installer) reloadQuickshell(original, applied map[string]*Snapshot) {
 // deja la sesión sin barra ni Dock es peor que no reiniciar.
 func (in *Installer) restartShell() bool {
 	wayland, display := os.Getenv("WAYLAND_DISPLAY"), os.Getenv("DISPLAY")
+	signature := os.Getenv("HYPRLAND_INSTANCE_SIGNATURE")
 	environment, _ := exec.Command("systemctl", "--user", "show-environment").Output()
 	values := map[string]string{}
 	for _, line := range strings.Split(string(environment), "\n") {
@@ -705,10 +706,16 @@ func (in *Installer) restartShell() bool {
 			values[key] = value
 		}
 	}
-	if wayland != "" && values["WAYLAND_DISPLAY"] != wayland {
+	// La firma se compara entera: su comienzo (la versión de Hyprland) es el
+	// mismo en todas las instancias.
+	if (wayland != "" && values["WAYLAND_DISPLAY"] != wayland) ||
+		(signature != "" && values["HYPRLAND_INSTANCE_SIGNATURE"] != signature) {
 		fix := "systemctl --user set-environment WAYLAND_DISPLAY=" + wayland
 		if display != "" {
 			fix += " DISPLAY=" + display
+		}
+		if signature != "" {
+			fix += " HYPRLAND_INSTANCE_SIGNATURE=" + signature
 		}
 		fmt.Fprintf(in.Err, "AVISO: systemd apunta a otra pantalla (%s, esta sesión usa %s); el shell no se reinició. "+
 			"Para corregirlo: %s && systemctl --user restart %s\n", values["WAYLAND_DISPLAY"], wayland, fix, ShellUnit)

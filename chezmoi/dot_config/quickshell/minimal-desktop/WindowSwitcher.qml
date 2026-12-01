@@ -18,6 +18,10 @@ PanelWindow {
     property int selectedIndex: 0
     readonly property int cell: 92
 
+    // Quickshell carga la lista de ventanas la primera vez que se pide y esa vez
+    // la entrega vacía: se pide al arrancar para que el primer Alt+Tab ya la tenga.
+    Component.onCompleted: Hyprland.refreshToplevels()
+
     function open(step) {
         if (visible) {
             move(step)

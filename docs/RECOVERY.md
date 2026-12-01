@@ -46,13 +46,15 @@ journalctl --user -b -u minimal-desktop-quickshell --no-pager | tail -40
 systemctl --user restart minimal-desktop-quickshell
 ```
 
-Si el registro dice `Failed to create wl_display`, systemd apunta a una pantalla
-que ya no existe (por ejemplo, la de un Hyprland de prueba). Desde una terminal
+Si el registro dice `Failed to create wl_display`, o la barra aparece pero los
+espacios no cambian y Alt+Tab no muestra nada, systemd apunta a una pantalla o a
+un Hyprland que ya no existen (por ejemplo, los de un Hyprland de prueba). Desde una terminal
 de la sesión, devuélvele la de verdad y reinicia el shell:
 
 ```bash
-systemctl --user set-environment WAYLAND_DISPLAY="$WAYLAND_DISPLAY" DISPLAY="$DISPLAY"
-dbus-update-activation-environment WAYLAND_DISPLAY DISPLAY
+systemctl --user set-environment WAYLAND_DISPLAY="$WAYLAND_DISPLAY" DISPLAY="$DISPLAY" \
+    HYPRLAND_INSTANCE_SIGNATURE="$HYPRLAND_INSTANCE_SIGNATURE"
+dbus-update-activation-environment WAYLAND_DISPLAY DISPLAY HYPRLAND_INSTANCE_SIGNATURE
 systemctl --user reset-failed minimal-desktop-quickshell
 systemctl --user restart minimal-desktop-quickshell
 ```
