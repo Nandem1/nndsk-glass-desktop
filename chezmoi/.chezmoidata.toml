@@ -23,6 +23,10 @@ shadowRange = 24
 barHeight = 30
 barInset = 12
 terminalPadding = 14
+# Una sola ventana en un espacio: márgenes [arriba, derecha, abajo, izquierda]
+# en px, para que se vea como una tarjeta con el fondo alrededor. Con dos o más
+# ventanas, el mosaico usa los márgenes normales. [0, 0, 0, 0] lo desactiva.
+loneWindowMargins = [50, 260, 50, 260]
 
 [graphite.glass]
 floatingOpacity = 0.58

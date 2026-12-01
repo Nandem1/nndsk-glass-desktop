@@ -57,3 +57,11 @@ hl.config({
         disable_hyprland_logo = true,
     },
 })
+
+-- Una sola ventana en mosaico en el espacio (w[tv1]): centrada, con margen
+-- amplio y el fondo alrededor. Con dos o más ventanas, márgenes normales.
+-- La pantalla completa (juegos, Super+F) no usa márgenes.
+hl.workspace_rule({
+    workspace = "w[tv1]",
+    gaps_out = { {{ range $i, $m := .graphite.geometry.loneWindowMargins }}{{ if $i }}, {{ end }}{{ $m }}{{ end }} },
+})

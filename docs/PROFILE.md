@@ -127,6 +127,10 @@ Las ancladas por defecto están en `[dock] pinned` de `.chezmoidata.toml`: Nauti
 
 Se probó en Hyprland anidado con un bus D-Bus y un `XDG_STATE_HOME` propios. Se comprobaron la lista de apps y ventanas, el clic, anclar y quitar (con `dock.json` escrito), el menú y la zona reservada: las ventanas terminan en y=407 y el Dock empieza en y=436. El arrastre entre Spotlight y el Dock cruza dos superficies de Wayland y no se pudo probar sin un puntero real. El clic derecho en Spotlight es la vía segura.
 
+## Ventana sola
+
+Con una sola ventana en mosaico en un espacio, Hyprland la llenaba entera y el escritorio desaparecía. Una regla de espacio (`w[tv1]`, en `minimal-windows`) le da márgenes amplios, `loneWindowMargins` en `[graphite.geometry]` (por defecto 50 px arriba y abajo y 260 a los lados), y la ventana queda centrada como una tarjeta con el fondo alrededor. Con dos o más ventanas el mosaico usa los márgenes normales, y la pantalla completa no usa márgenes.
+
 ## Iconos de bandeja de X11 (Wine)
 
 Wine (Battle.net, launchers de juegos) y algunas apps antiguas anuncian su icono con el protocolo de bandeja de X11 (XEmbed), que la barra no habla: sin quien lo reciba, Wine lo dibuja en una ventanita suelta. `nndsk tray` (servicio de usuario `nndsk-tray`, propio, en Go y sin dependencias de KDE) hace de puente:
