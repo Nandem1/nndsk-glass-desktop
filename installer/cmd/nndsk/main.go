@@ -258,7 +258,7 @@ func run() error {
 	// Sin acción y en una terminal interactiva: la interfaz. Con una acción o sin
 	// terminal (scripts, ensayos), el modo texto de siempre.
 	if interactive {
-		return tui.Run(in, currentVersion())
+		return tui.Run(in)
 	}
 
 	switch {

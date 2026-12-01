@@ -218,9 +218,9 @@ func InstallGreeterFiles(dir, repo, name string, files map[string][]byte) error 
 	}
 	os.RemoveAll(old)
 
-	env := []string{"export NND_SK_GREETER_USER=" + name}
+	env := []string{"export NNDSK_GREETER_USER=" + name}
 	for _, entry := range []struct{ file, variable string }{
-		{"wallpaper", "NND_SK_GREETER_WALLPAPER"}, {"face", "NND_SK_GREETER_AVATAR"}, {"monitors.lua", ""},
+		{"wallpaper", "NNDSK_GREETER_WALLPAPER"}, {"face", "NNDSK_GREETER_AVATAR"}, {"monitors.lua", ""},
 	} {
 		target := filepath.Join(dir, entry.file)
 		data, ok := files[entry.file]

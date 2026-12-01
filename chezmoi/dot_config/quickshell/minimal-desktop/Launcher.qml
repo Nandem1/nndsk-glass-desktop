@@ -8,7 +8,7 @@ PanelWindow {
     id: launcher
 
     required property Theme palette
-    readonly property bool opaque: Quickshell.env("NND_SK_OPAQUE_LAUNCHER") === "1"
+    readonly property bool opaque: Quickshell.env("NNDSK_OPAQUE_LAUNCHER") === "1"
     readonly property int resultLimit: 7
     readonly property var results: findApplications(search.text)
     property int selectedIndex: 0

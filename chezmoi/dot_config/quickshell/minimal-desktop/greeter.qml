@@ -7,14 +7,14 @@ import Quickshell.Wayland
 // Pantalla de login del perfil (greetd), con el mismo diseño que el bloqueo.
 // La ejecuta el usuario del sistema "greeter" dentro de un Hyprland mínimo
 // (system/nndsk-greeter/hyprland.lua), desde una copia en /var/lib/nndsk-greeter.
-// NND_SK_GREETER_USER: usuario que inicia sesión.
-// NND_SK_GREETER_WALLPAPER y NND_SK_GREETER_AVATAR: copias legibles por greeter.
+// NNDSK_GREETER_USER: usuario que inicia sesión.
+// NNDSK_GREETER_WALLPAPER y NNDSK_GREETER_AVATAR: copias legibles por greeter.
 ShellRoot {
     id: root
 
-    readonly property string user: Quickshell.env("NND_SK_GREETER_USER") || "user"
-    readonly property string wallpaper: Quickshell.env("NND_SK_GREETER_WALLPAPER") || ""
-    readonly property string sessionsDir: Quickshell.env("NND_SK_GREETER_SESSIONS") || "/usr/share/wayland-sessions"
+    readonly property string user: Quickshell.env("NNDSK_GREETER_USER") || "user"
+    readonly property string wallpaper: Quickshell.env("NNDSK_GREETER_WALLPAPER") || ""
+    readonly property string sessionsDir: Quickshell.env("NNDSK_GREETER_SESSIONS") || "/usr/share/wayland-sessions"
     property string displayName: user
     property string message: ""
     property bool messageIsError: false
@@ -145,7 +145,7 @@ ShellRoot {
                 anchors.topMargin: -40
                 palette: theme
                 displayName: root.displayName
-                avatar: Quickshell.env("NND_SK_GREETER_AVATAR") || ""
+                avatar: Quickshell.env("NNDSK_GREETER_AVATAR") || ""
                 busy: root.busy
                 message: root.message
                 messageIsError: root.messageIsError
@@ -246,11 +246,11 @@ ShellRoot {
         onTriggered: root.confirm = ""
     }
 
-    // Solo en pruebas (NND_SK_GREETER_TEST=1): enviar una contraseña sin teclado.
+    // Solo en pruebas (NNDSK_GREETER_TEST=1): enviar una contraseña sin teclado.
     IpcHandler {
         target: "greeter"
         function testSubmit(password: string): void {
-            if (Quickshell.env("NND_SK_GREETER_TEST") === "1")
+            if (Quickshell.env("NNDSK_GREETER_TEST") === "1")
                 root.submit(password)
         }
     }

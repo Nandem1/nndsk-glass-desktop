@@ -8,7 +8,7 @@ ConditionEnvironment=XDG_CURRENT_DESKTOP=Hyprland
 [Service]
 Type=exec
 ExecCondition=/usr/bin/sh -c '! busctl --user status org.freedesktop.Notifications >/dev/null 2>&1'
-Environment=NND_SK_NOTIFICATIONS=1
+Environment=NNDSK_NOTIFICATIONS=1
 ExecStart=/usr/bin/quickshell --no-duplicate --path "%E/quickshell/minimal-desktop"
 Restart=on-failure
 RestartSec=2s

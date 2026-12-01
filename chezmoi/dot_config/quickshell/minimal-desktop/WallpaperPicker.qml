@@ -5,7 +5,7 @@ import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Wayland
 
-// Selector de fondos de ~/Pictures/Wallpapers (o $NND_SK_WALLPAPERS).
+// Selector de fondos de ~/Pictures/Wallpapers (o $NNDSK_WALLPAPERS).
 // Aplica el fondo en vivo con hyprpaper y lo guarda en hyprpaper.conf, que es
 // del usuario: el perfil solo lo crea si falta.
 PanelWindow {
@@ -13,7 +13,7 @@ PanelWindow {
 
     required property Theme palette
     readonly property string home: Quickshell.env("HOME") ?? ""
-    readonly property string directory: Quickshell.env("NND_SK_WALLPAPERS")
+    readonly property string directory: Quickshell.env("NNDSK_WALLPAPERS")
                                         || (home + "/Pictures/Wallpapers")
     readonly property string configFile: (Quickshell.env("XDG_CONFIG_HOME") || (home + "/.config")) + "/hypr/hyprpaper.conf"
     readonly property int columns: 4

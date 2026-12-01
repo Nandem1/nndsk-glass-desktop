@@ -648,6 +648,19 @@ func changedUnder(prefix string, original, applied map[string]*Snapshot) bool {
 // configuración anterior. Se toca shell.qml al final y se confirma en el registro.
 func (in *Installer) reloadQuickshell(original, applied map[string]*Snapshot) {
 	const profile = ".config/quickshell/minimal-desktop/"
+	// Si cambió el servicio del shell (su entorno, por ejemplo), recargar el QML
+	// no basta: el proceso conserva el entorno viejo. Se reinicia el servicio;
+	// las apps abiertas son unidades propias (uwsm app) y siguen abiertas.
+	if in.live() && changedUnder(".config/systemd/user/"+ShellUnit, original, applied) &&
+		exec.Command("systemctl", "--user", "is-active", "--quiet", ShellUnit).Run() == nil {
+		exec.Command("systemctl", "--user", "daemon-reload").Run()
+		if err := exec.Command("systemctl", "--user", "restart", ShellUnit).Run(); err != nil {
+			fmt.Fprintln(in.Err, "AVISO: no se pudo reiniciar el shell: systemctl --user restart "+ShellUnit)
+			return
+		}
+		fmt.Fprintln(in.Out, "Quickshell se reinició con su servicio actualizado.")
+		return
+	}
 	if !changedUnder(profile, original, applied) {
 		return
 	}

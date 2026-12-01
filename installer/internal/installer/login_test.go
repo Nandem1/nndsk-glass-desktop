@@ -68,8 +68,8 @@ func TestGreeterArchiveRoundTrip(t *testing.T) {
 		t.Error("quedó el avatar anterior")
 	}
 	env, _ := os.ReadFile(filepath.Join(dir, "greeter.env"))
-	if !strings.Contains(string(env), "export NND_SK_GREETER_USER=nndsk\n") ||
-		!strings.Contains(string(env), `NND_SK_GREETER_WALLPAPER="$NNDSK_GREETER_DIR/wallpaper"`) ||
+	if !strings.Contains(string(env), "export NNDSK_GREETER_USER=nndsk\n") ||
+		!strings.Contains(string(env), `NNDSK_GREETER_WALLPAPER="$NNDSK_GREETER_DIR/wallpaper"`) ||
 		strings.Contains(string(env), "AVATAR") {
 		t.Errorf("greeter.env inesperado: %s", env)
 	}

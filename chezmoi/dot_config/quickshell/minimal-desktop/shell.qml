@@ -11,7 +11,7 @@ ShellRoot {
 
     LazyLoader {
         id: notifications
-        active: Quickshell.env("NND_SK_NOTIFICATIONS") === "1"
+        active: Quickshell.env("NNDSK_NOTIFICATIONS") === "1"
 
         NotificationPopups {
             palette: theme
@@ -113,9 +113,9 @@ ShellRoot {
     IpcHandler {
         target: "lock"
         function lock(): void { lockScreen.lock() }
-        // Solo en pruebas (NND_SK_LOCK_TEST=1): enviar una contraseña sin teclado.
+        // Solo en pruebas (NNDSK_LOCK_TEST=1): enviar una contraseña sin teclado.
         function testSubmit(password: string): void {
-            if (Quickshell.env("NND_SK_LOCK_TEST") === "1")
+            if (Quickshell.env("NNDSK_LOCK_TEST") === "1")
                 lockScreen.submit(password)
         }
         function isLocked(): bool { return lockScreen.locked }

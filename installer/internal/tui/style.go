@@ -13,14 +13,11 @@ import (
 
 var (
 	colorText   = lipgloss.Color("#E4E1E7")
-	colorDark   = lipgloss.Color("#121217")
 	colorMuted  = lipgloss.Color("#A4A0AB")
 	colorFaint  = lipgloss.Color("#777580")
 	colorAccent = lipgloss.Color("#8794B5")
 	colorRose   = lipgloss.Color("#BB8599")
 	colorTeal   = lipgloss.Color("#82B6B5")
-	colorBorder = lipgloss.Color("#383641")
-	colorRaised = lipgloss.Color("#292D40")
 )
 
 var (
@@ -38,18 +35,8 @@ var (
 	diffHead = lipgloss.NewStyle().Foreground(colorMuted).Bold(true)
 )
 
-// Etiquetas de la columna izquierda: la de lo que está en curso o pide una
-// respuesta va en color; las que ya pasaron, apagadas.
-var (
-	badgeActive = lipgloss.NewStyle().Foreground(colorDark).Background(colorAccent).Bold(true)
-	badgeDone   = lipgloss.NewStyle().Foreground(colorMuted).Background(colorRaised)
-	badgeOK     = lipgloss.NewStyle().Foreground(colorDark).Background(colorTeal).Bold(true)
-	badgeFail   = lipgloss.NewStyle().Foreground(colorDark).Background(colorRose).Bold(true)
-	badgeBrand  = lipgloss.NewStyle().Foreground(colorText).Background(colorBorder).Bold(true)
-)
-
-// gutter es la sangría de la transcripción. Sin columna de etiquetas: una
-// sola marca (nndsk, arriba) y el resto texto, para que se lea sobrio.
+// gutter es la sangría de la transcripción: una sola marca (nndsk, arriba) y
+// el resto texto, para que se lea sobrio.
 const gutter = 2
 
 // Marcas de estado y glifos.
@@ -78,12 +65,6 @@ func useConsoleGlyphs() {
 	radioOn, radioOff = ">", " "
 	barFull, barEmpty = "█", "░"
 	spinnerSet = spinner.Line
-}
-
-// badge era la etiqueta de cada bloque; ahora solo sangra. Se conserva para
-// que cada bloque diga de qué trata en el código.
-func badge(string, lipgloss.Style) string {
-	return strings.Repeat(" ", gutter)
 }
 
 // indentation es la sangría de las líneas que siguen a una etiqueta.

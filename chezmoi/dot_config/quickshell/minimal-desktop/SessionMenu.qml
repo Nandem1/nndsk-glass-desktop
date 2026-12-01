@@ -5,12 +5,12 @@ import Quickshell.Wayland
 
 // Menú de sesión bajo el extremo derecho de la barra, al estilo del menú Apple.
 // Cerrar sesión, reiniciar y apagar piden una segunda pulsación. Con
-// NND_SK_SESSION_DRYRUN=1 solo registra el comando, para probarlo sin efectos.
+// NNDSK_SESSION_DRYRUN=1 solo registra el comando, para probarlo sin efectos.
 PanelWindow {
     id: menu
 
     required property Theme palette
-    readonly property bool dryRun: Quickshell.env("NND_SK_SESSION_DRYRUN") === "1"
+    readonly property bool dryRun: Quickshell.env("NNDSK_SESSION_DRYRUN") === "1"
     readonly property var actions: [
         { id: "lock", label: qsTr("Bloquear"), confirm: false, command: ["loginctl", "lock-session"] },
         { id: "suspend", label: qsTr("Suspender"), confirm: false, command: ["systemctl", "suspend"] },

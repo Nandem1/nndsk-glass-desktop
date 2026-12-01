@@ -93,14 +93,13 @@ type (
 )
 
 type Model struct {
-	in      *installer.Installer
-	version string
-	screen  screen
-	width   int
-	height  int
-	spin    spinner.Model
-	data    survey
-	cursor  int
+	in     *installer.Installer
+	screen screen
+	width  int
+	height int
+	spin   spinner.Model
+	data   survey
+	cursor int
 
 	steps      []step
 	current    int
@@ -124,7 +123,7 @@ type Model struct {
 
 // Run abre la interfaz sobre el instalador dado. Escribe un registro completo
 // de lo que hace en StateDir y devuelve ErrIncomplete si algo no se completó.
-func Run(in *installer.Installer, version string) error {
+func Run(in *installer.Installer) error {
 	buffer := &bytes.Buffer{}
 	logPath, logFile := openLog(in.StateDir)
 	if logFile != nil {
@@ -138,7 +137,7 @@ func Run(in *installer.Installer, version string) error {
 	if os.Getenv("TERM") == "linux" {
 		useConsoleGlyphs()
 	}
-	model := &Model{in: in, version: version, log: buffer, logPath: logPath, width: 80, height: 24,
+	model := &Model{in: in, log: buffer, logPath: logPath, width: 80, height: 24,
 		spin: spinner.New(spinner.WithSpinner(spinnerSet), spinner.WithStyle(accentStyle))}
 	_, err := tea.NewProgram(model).Run()
 	model.releaseSudo()
@@ -501,11 +500,10 @@ func (m *Model) finishStep(msg stepDoneMsg) (tea.Model, tea.Cmd) {
 
 // stepLine es la línea fija que deja un paso al terminar.
 func (m *Model) stepLine(item step, elapsed time.Duration) string {
-	style, mark := badgeDone, markOK
+	mark := markOK
 	if item.state == stepFailed {
-		style, mark = badgeFail, markFail
+		mark = markFail
 	}
-	_ = style
 	text := mark + " " + textStyle.Render(item.name)
 	var extra []string
 	if item.note != "" {
@@ -525,7 +523,8 @@ func (m *Model) finalBlock() string {
 	lines := []string{okStyle.Bold(true).Render("Listo") + faintStyle.Render("  "+clock(time.Since(m.runStarted)))}
 	for _, line := range strings.Split(m.log.String(), "\n") {
 		switch {
-		case strings.HasPrefix(line, "Hyprland recargó"), strings.HasPrefix(line, "Quickshell recargó"):
+		case strings.HasPrefix(line, "Hyprland recargó"), strings.HasPrefix(line, "Quickshell recargó"),
+			strings.HasPrefix(line, "Quickshell se reinició"):
 			lines = append(lines, mutedStyle.Render(line))
 		case strings.HasPrefix(line, "AVISO"):
 			lines = append(lines, warnStyle.Render(line))

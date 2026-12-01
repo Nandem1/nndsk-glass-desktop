@@ -8,7 +8,7 @@ import Quickshell.Wayland
 // Usa el protocolo de bloqueo de Wayland (ext-session-lock): si Quickshell
 // fallara con la sesión bloqueada, Hyprland la mantiene bloqueada.
 // La contraseña se verifica con PAM (por defecto /etc/pam.d/hyprlock).
-// NND_SK_PAM_CONFIG y NND_SK_PAM_DIR cambian la configuración PAM para pruebas.
+// NNDSK_PAM_CONFIG y NNDSK_PAM_DIR cambian la configuración PAM para pruebas.
 Scope {
     id: root
 
@@ -69,8 +69,8 @@ Scope {
 
     PamContext {
         id: pam
-        config: Quickshell.env("NND_SK_PAM_CONFIG") || "hyprlock"
-        configDirectory: Quickshell.env("NND_SK_PAM_DIR") || "/etc/pam.d"
+        config: Quickshell.env("NNDSK_PAM_CONFIG") || "hyprlock"
+        configDirectory: Quickshell.env("NNDSK_PAM_DIR") || "/etc/pam.d"
 
         onResponseRequiredChanged: {
             if (responseRequired) {

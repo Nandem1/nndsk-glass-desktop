@@ -44,7 +44,7 @@ En una sesión UWSM, el lanzador abre cada aplicación con `uwsm app -- <id>.des
 
 ## Menú de sesión
 
-El icono de encendido al final de la barra y Super+Alt+C, el mismo atajo que usaba Noctalia, abren un panel de vidrio bajo el extremo derecho de la barra. Ofrece Bloquear (`loginctl lock-session`), Suspender (`systemctl suspend`), Cerrar sesión (`uwsm stop`), Reiniciar y Apagar. Las tres últimas piden una segunda pulsación. Se maneja con las flechas, Enter y Escape, y se cierra al pulsar fuera. Usa HyprGlass, con Kawase como respaldo. Con `NND_SK_SESSION_DRYRUN=1` solo registra el comando.
+El icono de encendido al final de la barra y Super+Alt+C, el mismo atajo que usaba Noctalia, abren un panel de vidrio bajo el extremo derecho de la barra. Ofrece Bloquear (`loginctl lock-session`), Suspender (`systemctl suspend`), Cerrar sesión (`uwsm stop`), Reiniciar y Apagar. Las tres últimas piden una segunda pulsación. Se maneja con las flechas, Enter y Escape, y se cierra al pulsar fuera. Usa HyprGlass, con Kawase como respaldo. Con `NNDSK_SESSION_DRYRUN=1` solo registra el comando.
 
 Se probó en Hyprland anidado con el modo de ensayo: la confirmación, los comandos y la navegación con el teclado. Después se aplicó a la sesión real y se comprobaron el atajo y el vidrio.
 
@@ -56,7 +56,7 @@ Se probó en Hyprland anidado con un historial aislado: dos textos, una imagen y
 
 ## Selector de fondos
 
-Super+Shift+W, el atajo de Noctalia, abre un panel de vidrio con miniaturas de `~/Pictures/Wallpapers` (JPG, PNG o WebP), cuatro por fila. La carpeta se puede cambiar con `NND_SK_WALLPAPERS`. Las miniaturas se decodifican a tamaño reducido y de forma asíncrona. Las flechas, Enter y el clic eligen. El fondo cambia en vivo con `hyprctl hyprpaper wallpaper` y se guarda en `hyprpaper.conf`, que es del usuario: chezmoi solo lo crea si falta (`create_`). El fondo actual se marca con un borde claro. Las rutas con comas se muestran atenuadas y no se aplican, porque hyprctl separa los argumentos por comas. El perfil crea la carpeta con un `.keep` vacío.
+Super+Shift+W, el atajo de Noctalia, abre un panel de vidrio con miniaturas de `~/Pictures/Wallpapers` (JPG, PNG o WebP), cuatro por fila. La carpeta se puede cambiar con `NNDSK_WALLPAPERS`. Las miniaturas se decodifican a tamaño reducido y de forma asíncrona. Las flechas, Enter y el clic eligen. El fondo cambia en vivo con `hyprctl hyprpaper wallpaper` y se guarda en `hyprpaper.conf`, que es del usuario: chezmoi solo lo crea si falta (`create_`). El fondo actual se marca con un borde claro. Las rutas con comas se muestran atenuadas y no se aplican, porque hyprctl separa los argumentos por comas. El perfil crea la carpeta con un `.keep` vacío.
 
 Se probó en Hyprland anidado con un hyprpaper propio. Se comprobaron la carpeta con enlaces simbólicos y espacios, el cambio en vivo (`listactive`), el archivo escrito, la marca del fondo actual y el bloqueo de rutas con comas.
 
@@ -155,11 +155,11 @@ La barra lee NetworkManager a través de Quickshell. Muestra Ethernet cuando det
 
 ## Vidrio para el shell
 
-- Mantener Nautilus y Kitty con el fondo opaco compartido. Usar vidrio graphite para controles y superficies temporales del shell, empezando por el launcher. La barra superior es transparente, con texto claro para fondos oscuros y texto oscuro si Quickshell inicia con `NND_SK_LIGHT_BAR=1`. El dock de la referencia sirve como guía para el vidrio de las superficies flotantes.
+- Mantener Nautilus y Kitty con el fondo opaco compartido. Usar vidrio graphite para controles y superficies temporales del shell, empezando por el launcher. La barra superior es transparente, con texto claro para fondos oscuros y texto oscuro si Quickshell inicia con `NNDSK_LIGHT_BAR=1`. El dock de la referencia sirve como guía para el vidrio de las superficies flotantes.
 - **Kawase elegido para el lanzador.** Se comparó con acrílico usando Super+Espacio en la sesión real. Kawase dio el acabado más uniforme y estable según el usuario. El lanzador mantiene el tinte graphite al 58 %, 18 px de radio y un borde claro tenue. El módulo `config/minimal-launcher.lua` activa Kawase por namespace. El lanzador está en la prueba en vivo y la barra transparente se validó en Hyprland anidado con fondos de prueba claros y oscuros. [Opciones de Hyprland 0.57](https://wiki.hypr.land/0.57.0/configuring/core/config-options/#blur-variants)
 - El indicador de volumen usa una cápsula de vidrio al 38 % bajo la barra superior, con un icono de altavoz, una línea continua y el porcentaje. Mantiene el desenfoque Kawase de las superficies flotantes. Aparece al cambiar el volumen o el silencio de la salida activa y se oculta en 1,4 segundos. El módulo `config/minimal-volume.lua` activa Kawase para su capa.
-- Los avisos se apilan bajo la barra y muestran hasta tres tarjetas con icono, mensaje y acciones. El tinte graphite al 42 %, el reflejo superior y el borde fino se probaron en fondos claros y oscuros. El indicador de volumen se desplaza debajo de la pila si coinciden en el mismo monitor. El servicio solo se habilita con `NND_SK_NOTIFICATIONS=1`. En D-Bus aislado se verificaron entrega, acciones, cierre y expiración. La sesión habitual conserva a Noctalia como dueño de las notificaciones.
-- El prototipo admite `NND_SK_OPAQUE_LAUNCHER=1` al iniciar Quickshell. Queda por completar la revisión de contraste y fluidez de Kawase en ambos monitores físicos a 144 Hz antes de la migración. [Guía de materiales de Apple](https://developer.apple.com/design/human-interface-guidelines/materials)
+- Los avisos se apilan bajo la barra y muestran hasta tres tarjetas con icono, mensaje y acciones. El tinte graphite al 42 %, el reflejo superior y el borde fino se probaron en fondos claros y oscuros. El indicador de volumen se desplaza debajo de la pila si coinciden en el mismo monitor. El servicio solo se habilita con `NNDSK_NOTIFICATIONS=1`. En D-Bus aislado se verificaron entrega, acciones, cierre y expiración. La sesión habitual conserva a Noctalia como dueño de las notificaciones.
+- El prototipo admite `NNDSK_OPAQUE_LAUNCHER=1` al iniciar Quickshell. Queda por completar la revisión de contraste y fluidez de Kawase en ambos monitores físicos a 144 Hz antes de la migración. [Guía de materiales de Apple](https://developer.apple.com/design/human-interface-guidelines/materials)
 
 ## Alternativas de refracción
 

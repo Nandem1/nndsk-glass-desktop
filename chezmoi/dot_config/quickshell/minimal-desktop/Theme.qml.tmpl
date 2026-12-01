@@ -4,7 +4,7 @@ import Quickshell
 QtObject {
     readonly property color surface: "{{ .graphite.colors.panel }}"
     readonly property color floatingGlass: Qt.alpha(surface, {{ .graphite.glass.floatingOpacity }})
-    readonly property bool lightBar: Quickshell.env("NND_SK_LIGHT_BAR") === "1"
+    readonly property bool lightBar: Quickshell.env("NNDSK_LIGHT_BAR") === "1"
     readonly property color barForeground: lightBar ? "{{ .graphite.colors.darkText }}" : textPrimary
     readonly property color notificationGlass: Qt.alpha(surface, {{ .graphite.glass.notificationOpacity }})
     readonly property color glassReflection: Qt.alpha(textPrimary, {{ .graphite.glass.reflectionOpacity }})
