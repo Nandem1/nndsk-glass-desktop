@@ -109,3 +109,16 @@ func TestValidateRelative(t *testing.T) {
 		t.Error("rechazó una ruta válida")
 	}
 }
+
+// gtk.css: fuera las importaciones de Noctalia; lo propio del usuario se queda.
+func TestGtkCSSDropsNoctalia(t *testing.T) {
+	current := "@import url(\"noctalia.css\");\n/* mío */\nlabel { color: red; }\n\n\n@import url('noctalia-extensions.css');\n"
+	got := GtkCSS(`@import url("nndsk-graphite.css");`)(&current)
+	want := "/* mío */\nlabel { color: red; }\n\n@import url(\"nndsk-graphite.css\");\n"
+	if got != want {
+		t.Fatalf("got %q\nwant %q", got, want)
+	}
+	if again := GtkCSS(`@import url("nndsk-graphite.css");`)(&got); again != got {
+		t.Fatalf("no es idempotente: %q", again)
+	}
+}

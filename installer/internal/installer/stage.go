@@ -79,6 +79,7 @@ type TextChange struct {
 	Path    string
 	Current *string
 	Desired string
+	Remove  bool // retirar el archivo (obsoleto); el respaldo lo conserva
 }
 
 type LinkChange struct {
@@ -153,7 +154,17 @@ func (in *Installer) PlanStage(name string) (*Stage, error) {
 		}
 		desired := integration.Integrate(current)
 		if current == nil || *current != desired {
-			stage.Texts = append(stage.Texts, TextChange{integration.Path, current, desired})
+			stage.Texts = append(stage.Texts, TextChange{Path: integration.Path, Current: current, Desired: desired})
+		}
+	}
+	// Restos de la plantilla de CachyOS y de Noctalia que el perfil ya no carga.
+	for _, path := range ObsoleteFiles {
+		current, err := ReadUserText(filepath.Join(in.Destination, path))
+		if err != nil {
+			return nil, err
+		}
+		if current != nil {
+			stage.Texts = append(stage.Texts, TextChange{Path: path, Current: current, Remove: true})
 		}
 	}
 	if stage.Preferences, err = stage.settings.Plan(); err != nil {
@@ -170,6 +181,10 @@ func (s *Stage) Empty() bool {
 func (s *Stage) Show(out io.Writer) {
 	out.Write(s.Diff)
 	for _, change := range s.Texts {
+		if change.Remove {
+			fmt.Fprintf(out, "retirar %s (ya no se usa; queda en el respaldo)\n", change.Path)
+			continue
+		}
 		from := "/dev/null"
 		if change.Current != nil {
 			from = "a/" + change.Path
@@ -330,7 +345,7 @@ func (in *Installer) VerifyHyprland(stage *Stage) error {
 		return err
 	}
 	for _, change := range stage.Texts {
-		if strings.HasPrefix(change.Path, ".config/hypr/") {
+		if strings.HasPrefix(change.Path, ".config/hypr/") && !change.Remove {
 			if err := WriteText(filepath.Join(render, change.Path), change.Desired); err != nil {
 				return err
 			}
@@ -469,6 +484,12 @@ func (in *Installer) ApplyStage(stage *Stage) (string, error) {
 			}
 		}
 		for _, change := range stage.Texts {
+			if change.Remove {
+				if err := os.Remove(filepath.Join(in.Destination, change.Path)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+					return err
+				}
+				continue
+			}
 			if err := WriteText(filepath.Join(in.Destination, change.Path), change.Desired); err != nil {
 				return err
 			}

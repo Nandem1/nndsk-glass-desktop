@@ -46,6 +46,40 @@ func WithLine(line string) Integration {
 	}
 }
 
+// ObsoleteFiles son archivos que dejaron la plantilla de CachyOS y el escritorio
+// Noctalia y que el perfil ya no carga: los módulos de Hyprland que reemplazan
+// los minimal-* y los temas GTK de Noctalia, cuyas importaciones retira GtkCSS.
+var ObsoleteFiles = []string{
+	".config/hypr/config/animations.lua",
+	".config/hypr/config/autostart.lua",
+	".config/hypr/config/binds.lua",
+	".config/hypr/config/colors.lua",
+	".config/hypr/config/decorations.lua",
+	".config/hypr/config/environment.lua",
+	".config/hypr/config/inputs.lua",
+	".config/hypr/config/misc.lua",
+	".config/hypr/config/variables.lua",
+	".config/hypr/config/windowrules.lua",
+	".config/hypr/config/workspaces.lua",
+	".config/gtk-3.0/noctalia.css",
+	".config/gtk-3.0/noctalia-extensions.css",
+	".config/gtk-4.0/noctalia.css",
+	".config/gtk-4.0/noctalia-extensions.css",
+}
+
+var noctaliaImport = regexp.MustCompile(`(?m)^\s*@import\s+url\(["']?noctalia[^)]*\)\s*;\s*$\n?`)
+var blankRuns = regexp.MustCompile(`\n{3,}`)
+
+// GtkCSS deja en gtk.css las importaciones del perfil y retira las de
+// Noctalia, que ya no existe; lo demás del usuario se conserva.
+func GtkCSS(lines ...string) Integration {
+	return func(current *string) string {
+		value := noctaliaImport.ReplaceAllString(text(current), "")
+		value = strings.TrimLeft(blankRuns.ReplaceAllString(value, "\n\n"), "\n")
+		return WithLines(lines...)(&value)
+	}
+}
+
 // WithLines aplica WithLine a cada línea, en orden.
 func WithLines(lines ...string) Integration {
 	return func(current *string) string {
@@ -184,8 +218,8 @@ type NamedIntegration struct {
 // ProfileIntegrations son los archivos del usuario que edita la etapa del perfil.
 func ProfileIntegrations(monitors []Monitor, home string) []NamedIntegration {
 	return []NamedIntegration{
-		{".config/gtk-4.0/gtk.css", WithLines(`@import url("nndsk-graphite.css");`, `@import url("nndsk-nautilus.css");`)},
-		{".config/gtk-3.0/gtk.css", WithLine(`@import url("nndsk-graphite.css");`)},
+		{".config/gtk-4.0/gtk.css", GtkCSS(`@import url("nndsk-graphite.css");`, `@import url("nndsk-nautilus.css");`)},
+		{".config/gtk-3.0/gtk.css", GtkCSS(`@import url("nndsk-graphite.css");`)},
 		{".config/kitty/kitty.conf", WithLine("include nndsk-graphite.conf")},
 		{".config/mimeapps.list", FolderHandler},
 		{".config/hypr/hyprpaper.conf", HyprpaperConf(home)},

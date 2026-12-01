@@ -73,6 +73,8 @@ backup=$(backup_from "$work/apply")
 lua="$dest/.config/hypr/hyprland.lua"
 cmp -s "$lua" "$repo/chezmoi/dot_config/hypr/hyprland.lua" || fail "hyprland.lua no es el del perfil"
 grep -qx 'FILE_MANAGER = "nautilus --new-window"' "$dest/.config/hypr/config/minimal-apps.lua" || fail "FILE_MANAGER"
+[ ! -e "$dest/.config/hypr/config/autostart.lua" ] && [ ! -e "$dest/.config/hypr/config/variables.lua" ] || fail "quedaron módulos de la plantilla"
+! grep -q 'noctalia' "$dest/.config/gtk-4.0/gtk.css" || fail "gtk.css aún importa Noctalia"
 # Los módulos de la plantilla de CachyOS (autostart con Noctalia, variables con
 # Dolphin) quedan en disco pero el hyprland.lua del perfil ya no los carga.
 ! grep -qE 'require\("config\.(autostart|variables|binds)"\)' "$lua" || fail "hyprland.lua aún carga módulos de la plantilla"
