@@ -7,18 +7,21 @@ Probado de punta a punta en una máquina virtual con CachyOS «No Desktop» (30 
 ## 1. Sistema base
 
 1. Instalar CachyOS y elegir **No Desktop**. Crear el usuario habitual con red funcionando.
-2. Clonar el repositorio y compilar el instalador, un solo ejecutable de Go:
+2. Instalar el paquete publicado, que trae `nndsk` y el perfil en `/usr/share/nndsk`:
+   ```bash
+   curl -LO https://github.com/Nandem1/nndsk-glass-desktop/releases/latest/download/nndsk-x86_64.pkg.tar.zst
+   curl -LO https://github.com/Nandem1/nndsk-glass-desktop/releases/latest/download/SHA256SUMS && sha256sum -c SHA256SUMS   # opcional: comprobar la suma
+   sudo pacman -U nndsk-x86_64.pkg.tar.zst
+   ```
+   **Desde el código** (necesita Go), para probar cambios propios:
    ```bash
    sudo pacman -S --needed git go
    git clone https://github.com/Nandem1/nndsk-glass-desktop.git ~/Projects/minimal-desktop
    cd ~/Projects/minimal-desktop
-   go build -C installer -o ../nndsk ./cmd/nndsk
+   go build -C installer -o ../nndsk ./cmd/nndsk     # ./nndsk desde la carpeta
+   cd packaging && makepkg -si                       # o como paquete
    ```
-   Para tenerlo como paquete de pacman, con `nndsk` disponible desde cualquier carpeta, el perfil en `/usr/share/nndsk` y un aviso tras actualizar Qt o Hyprland:
-   ```bash
-   cd packaging && makepkg -si
-   ```
-3. Abrir el instalador. En una terminal, `./nndsk` sin opciones muestra una interfaz con el estado del equipo y la opción **Instalar todo**, que hace los pasos 2 a 5 con una sola contraseña. Los pasos siguientes describen lo mismo con las opciones de texto.
+3. Abrir el instalador. En una terminal, `nndsk` sin opciones muestra una interfaz con el estado del equipo y la opción **Instalar todo**, que hace los pasos 2 a 5 con una sola contraseña. Los pasos siguientes describen lo mismo con las opciones de texto.
 
 ## 2. Paquetes
 
@@ -94,3 +97,7 @@ Las comprobaciones de [historia/MIGRATION.md](historia/MIGRATION.md#paso-4-verif
 ## Después de instalar
 
 Para instalar tus programas y ajustar el escritorio sin que `nndsk --apply` pise tus cambios, sigue [PERSONALIZAR.md](PERSONALIZAR.md).
+
+## Actualizar
+
+`nndsk update` descarga la última versión publicada, comprueba su SHA-256, la instala con `sudo pacman -U` y abre la interfaz, que muestra qué cambia en tu perfil; **Instalar todo** lo aplica con respaldo. Desde el código: `git pull` y volver a compilar.

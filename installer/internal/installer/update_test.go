@@ -1,0 +1,86 @@
+package installer
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"testing"
+)
+
+// Un Release simulado: VERSION, SHA256SUMS y el paquete.
+func fakeRelease(t *testing.T, version string, pkg []byte, sum string) *httptest.Server {
+	if sum == "" {
+		digest := sha256.Sum256(pkg)
+		sum = hex.EncodeToString(digest[:])
+	}
+	files := map[string][]byte{
+		"/VERSION":         []byte(version + "\n"),
+		"/SHA256SUMS":      []byte(sum + "  " + PackageAsset + "\n"),
+		"/" + PackageAsset: pkg,
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		data, ok := files[r.URL.Path]
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		w.Write(data)
+	}))
+	t.Cleanup(server.Close)
+	return server
+}
+
+func testUpdater(server *httptest.Server, installed string, installs *[]string) *Updater {
+	return &Updater{
+		Base:      server.URL + "/",
+		Client:    server.Client(),
+		Installed: func() string { return installed },
+		Compare: func(a, b string) int { // basta para estas versiones
+			return strings.Compare(a, b)
+		},
+		Install: func(path string) error {
+			data, _ := os.ReadFile(path)
+			*installs = append(*installs, string(data))
+			return nil
+		},
+		Out: &bytes.Buffer{},
+	}
+}
+
+func TestUpdateInstallsVerifiedNewerVersion(t *testing.T) {
+	var installs []string
+	server := fakeRelease(t, "1.1.r0.gabc1234", []byte("paquete nuevo"), "")
+	updated, err := testUpdater(server, "1.0.r2.g677f48a-1", &installs).Update()
+	if err != nil || !updated || len(installs) != 1 || installs[0] != "paquete nuevo" {
+		t.Fatalf("updated=%v err=%v installs=%q", updated, err, installs)
+	}
+}
+
+func TestUpdateSkipsWhenCurrent(t *testing.T) {
+	var installs []string
+	server := fakeRelease(t, "1.0.r2.g677f48a", []byte("x"), "")
+	updated, err := testUpdater(server, "1.0.r2.g677f48a-1", &installs).Update()
+	if err != nil || updated || len(installs) != 0 {
+		t.Fatalf("updated=%v err=%v installs=%q", updated, err, installs)
+	}
+}
+
+func TestUpdateRejectsBadChecksum(t *testing.T) {
+	var installs []string
+	server := fakeRelease(t, "1.1.r0.gabc1234", []byte("paquete alterado"), strings.Repeat("0", 64))
+	if _, err := testUpdater(server, "1.0.r2.g677f48a-1", &installs).Update(); err == nil || len(installs) != 0 {
+		t.Fatalf("instaló un paquete con la suma equivocada: err=%v installs=%q", err, installs)
+	}
+}
+
+func TestUpdateNeedsPackage(t *testing.T) {
+	var installs []string
+	server := fakeRelease(t, "1.1", []byte("x"), "")
+	if _, err := testUpdater(server, "", &installs).Update(); err == nil {
+		t.Fatal("actualizó sin el paquete instalado")
+	}
+}

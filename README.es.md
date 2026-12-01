@@ -39,20 +39,23 @@ Parte de un CachyOS recién instalado con **No Desktop**, con tu usuario en la
 consola de texto y conexión a internet.
 
 ```bash
-sudo pacman -S --needed git go
-git clone https://github.com/Nandem1/nndsk-glass-desktop.git ~/Projects/minimal-desktop
-cd ~/Projects/minimal-desktop
-go build -C installer -o ../nndsk ./cmd/nndsk
-./nndsk
+curl -LO https://github.com/Nandem1/nndsk-glass-desktop/releases/latest/download/nndsk-x86_64.pkg.tar.zst
+sudo pacman -U nndsk-x86_64.pkg.tar.zst
+nndsk
 ```
 
 Elige **Instalar todo**. Pide tu contraseña una vez, actualiza el sistema,
 instala todo (unos cinco minutos, la mayor parte compilando Quickshell) y
-ofrece reiniciar para entrar con el login nuevo.
+ofrece reiniciar para entrar con el login nuevo. La suma del paquete se publica
+a su lado, en [`SHA256SUMS`](https://github.com/Nandem1/nndsk-glass-desktop/releases/latest/download/SHA256SUMS).
 
-Para tener `nndsk` como paquete, con `nndsk doctor` tras actualizar Qt o
-Hyprland: `cd packaging && makepkg -si`. Detalles, opciones de texto y cada paso
-por separado: [docs/INSTALL.md](docs/INSTALL.md).
+**Actualizar:** `nndsk update` descarga la última versión, comprueba su suma, la
+instala y muestra qué cambia en tu perfil.
+
+**Desde el código** (necesita Go): clona este repositorio y ejecuta
+`cd packaging && makepkg -si`, o `go build -C installer -o ../nndsk ./cmd/nndsk`
+y `./nndsk`. Detalles, opciones de texto y cada paso por separado:
+[docs/INSTALL.md](docs/INSTALL.md).
 
 ## Atajos
 

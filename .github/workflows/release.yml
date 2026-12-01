@@ -1,0 +1,48 @@
+# Al subir una etiqueta v*, compila el paquete de pacman y publica el Release
+# con nombres fijos, para que estas URL siempre den la última versión:
+#   releases/latest/download/nndsk-x86_64.pkg.tar.zst
+#   releases/latest/download/SHA256SUMS
+#   releases/latest/download/VERSION   (la usa nndsk update)
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - name: Herramientas
+        run: pacman -Syu --noconfirm --needed base-devel git go chezmoi dbus dconf github-cli
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # la versión sale de git describe
+      - name: Compilar el paquete (makepkg no corre como root)
+        run: |
+          useradd -m builder
+          chown -R builder "$GITHUB_WORKSPACE"
+          sudo -u builder git config --global --add safe.directory '*'
+          sudo -u builder bash -c "cd '$GITHUB_WORKSPACE/packaging' && makepkg -f --noconfirm"
+      - name: Preparar los archivos del Release
+        run: |
+          git config --global --add safe.directory '*'
+          mkdir dist
+          pkg=$(ls packaging/nndsk-*-x86_64.pkg.tar.zst | head -1)
+          version=$(basename "$pkg" -x86_64.pkg.tar.zst)
+          version=${version#nndsk-}
+          version=${version%-*}            # sin pkgrel
+          cp "$pkg" dist/nndsk-x86_64.pkg.tar.zst
+          echo "$version" > dist/VERSION
+          (cd dist && sha256sum nndsk-x86_64.pkg.tar.zst > SHA256SUMS)
+          cat dist/VERSION dist/SHA256SUMS
+      - name: Publicar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" \
+            --title "nndsk glass desktop $GITHUB_REF_NAME" --generate-notes

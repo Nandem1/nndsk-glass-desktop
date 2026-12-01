@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime/debug"
+	"syscall"
 
 	"minimal-desktop/installer/internal/installer"
 	"minimal-desktop/installer/internal/tui"
@@ -123,6 +124,24 @@ func runGreeter(args []string) error {
 	}
 }
 
+// runUpdate instala la última versión publicada y, en una terminal, abre la
+// interfaz del nndsk nuevo, que muestra qué cambia en el perfil.
+func runUpdate() error {
+	if os.Getuid() == 0 {
+		return errors.New("Ejecuta nndsk update desde tu cuenta de usuario.")
+	}
+	updated, err := installer.NewUpdater(os.Stdout).Update()
+	if err != nil || !updated {
+		return err
+	}
+	if !isTerminal(os.Stdin) || !isTerminal(os.Stdout) {
+		fmt.Println("Actualizado. Ejecuta nndsk para aplicar los cambios del perfil.")
+		return nil
+	}
+	fmt.Println()
+	return syscall.Exec(installer.SystemCommand, []string{"nndsk"}, os.Environ())
+}
+
 func run() error {
 	args := os.Args[1:]
 	if len(args) > 0 && (args[0] == "greeter-sync" || args[0] == "greeter-archive") {
@@ -131,6 +150,9 @@ func run() error {
 	if len(args) > 0 && (args[0] == "--version" || args[0] == "-version" || args[0] == "version") {
 		fmt.Println("nndsk", currentVersion())
 		return nil
+	}
+	if len(args) > 0 && args[0] == "update" {
+		return runUpdate()
 	}
 	doctor := len(args) > 0 && args[0] == "doctor"
 	if doctor {
