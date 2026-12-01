@@ -641,6 +641,20 @@ func (in *Installer) reloadUserUnits(stage string) error {
 	return nil
 }
 
+// restartStaleTray reinicia la bandeja de X11 si sigue corriendo con un nndsk
+// que pacman ya reemplazó: un programa en marcha conserva su código viejo. Es
+// seguro: Wine vuelve a acoplar sus iconos en la bandeja nueva.
+func (in *Installer) restartStaleTray() {
+	pid, _ := exec.Command("systemctl", "--user", "show", "-p", "MainPID", "--value", TrayUnit).Output()
+	target, err := os.Readlink("/proc/" + strings.TrimSpace(string(pid)) + "/exe")
+	if err != nil || !strings.HasSuffix(target, " (deleted)") {
+		return
+	}
+	if exec.Command("systemctl", "--user", "restart", TrayUnit).Run() == nil {
+		fmt.Fprintln(in.Out, "La bandeja de X11 se reinició con la versión nueva.")
+	}
+}
+
 // startTray arranca la bandeja de X11 en la sesión en curso: no reemplaza
 // nada que esté corriendo (si otra bandeja tiene X11, se aparta sola), así que
 // no hace falta esperar al próximo inicio de sesión.
@@ -651,8 +665,11 @@ func (in *Installer) startTray() {
 	if _, err := os.Stat(SystemCommand); err != nil {
 		return
 	}
-	if exec.Command("systemctl", "--user", "is-enabled", "--quiet", TrayUnit).Run() != nil ||
-		exec.Command("systemctl", "--user", "is-active", "--quiet", TrayUnit).Run() == nil {
+	if exec.Command("systemctl", "--user", "is-enabled", "--quiet", TrayUnit).Run() != nil {
+		return
+	}
+	if exec.Command("systemctl", "--user", "is-active", "--quiet", TrayUnit).Run() == nil {
+		in.restartStaleTray()
 		return
 	}
 	if exec.Command("systemctl", "--user", "start", TrayUnit).Run() == nil {

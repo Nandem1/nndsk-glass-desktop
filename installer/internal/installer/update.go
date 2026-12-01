@@ -238,5 +238,6 @@ func (in *Installer) InstallPackageFile(path, version string) (string, error) {
 	if _, err := in.runStreaming(exec.Command("sudo", "-n", "pacman", "-U", "--noconfirm", path)); err != nil {
 		return "", fmt.Errorf("pacman no pudo instalar el paquete: %w", err)
 	}
+	in.restartStaleTray()
 	return "", nil
 }
