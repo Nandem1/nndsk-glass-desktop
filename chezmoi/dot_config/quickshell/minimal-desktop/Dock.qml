@@ -39,6 +39,10 @@ PanelWindow {
     // (0 = la repisa no cambia; 1 = crece igual que el icono). Como en macOS, la
     // cápsula crece a la mitad y el icono asoma por encima de ella.
     readonly property real shelfGrowth: 0.5
+    // Alto máximo que alcanza el icono más grande y cuánto sube la cápsula: solo
+    // dependen de si el puntero está dentro (hoverBlend), nunca de dónde está la
+    // lupa, para que al pasar de un icono a otro nada suba ni baje.
+    readonly property real growth: iconSize * (magnification - 1) * hoverBlend
     // Posición del puntero en el Dock en reposo, desde el borde izquierdo de la fila.
     property real cursorU: 0
     // Como en macOS, al entrar la cápsula se ensancha UNA vez hasta el ancho que
@@ -141,7 +145,7 @@ PanelWindow {
         cursorU = restCenter(best) + fraction * (iconSize + spacing)
     }
     // Distancia del borde de la pantalla a la parte alta del icono más grande.
-    readonly property real menuOffset: Math.max(pill.height, row.height + bottomPadding) + gap + 6
+    readonly property real menuOffset: restHeight + growth + gap + 6
     // Posición horizontal de un elemento del dock en la pantalla.
     function screenX(item) {
         return ((screen?.width ?? width) - width) / 2 + item.mapToItem(null, item.width / 2, 0).x
@@ -175,7 +179,7 @@ PanelWindow {
         anchors.bottom: parent.bottom
         width: dock.rowTarget + 2 * dock.sidePadding
         // La repisa crece solo una parte de lo que crecen los iconos.
-        height: dock.restHeight + dock.shelfGrowth * (row.height - dock.iconSize)
+        height: dock.restHeight + dock.shelfGrowth * dock.growth
 
     Rectangle {
         anchors.fill: parent
