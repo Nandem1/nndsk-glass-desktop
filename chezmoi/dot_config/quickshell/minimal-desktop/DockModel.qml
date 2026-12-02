@@ -26,6 +26,9 @@ Scope {
         }
     }
 
+    // Iconos que Wine no instala en el tema: se sacan del .exe.
+    ExeIcons { id: exeIcons }
+
     function appIdOf(toplevel) {
         return toplevel?.wayland?.appId || toplevel?.lastIpcObject?.class || ""
     }
@@ -41,6 +44,29 @@ Scope {
         // Vacío si el tema no tiene ese icono: el Dock dibuja entonces un icono de
         // letra legible, en lugar del genérico gris de «application-x-executable».
         return name ? Quickshell.iconPath(name, true) : ""
+    }
+
+    // Icono del .exe de un programa de Wine, por el proceso más antiguo de la app (el
+    // principal, el mismo aunque cambie la ventana activa). El PID está en
+    // lastIpcObject, que Hyprland solo rellena al pedir una actualización: se pide
+    // una vez por ventana sin PID (otra vez no, para no entrar en bucle).
+    property var refreshedWindows: ({})
+    function wineIcon(key, group) {
+        let pid = 0
+        let missing = false
+        for (const toplevel of group?.windows ?? []) {
+            const candidate = toplevel.lastIpcObject?.pid ?? 0
+            if (candidate > 0) {
+                if (pid === 0 || candidate < pid)
+                    pid = candidate
+            } else if (!refreshedWindows[toplevel.address]) {
+                refreshedWindows[toplevel.address] = true
+                missing = true
+            }
+        }
+        if (missing)
+            Qt.callLater(Hyprland.refreshToplevels)
+        return pid > 0 ? exeIcons.lookup(key, pid) : ""
     }
 
     // Apps del Dock: ancladas en su orden y, después, las abiertas sin anclar.
@@ -76,7 +102,7 @@ Scope {
                 key: key,
                 entry: entry,
                 name: entry?.name || windows[0]?.title || key,
-                icon: iconFor(entry, group?.appId ?? key),
+                icon: iconFor(entry, group?.appId ?? key) || wineIcon(key, group),
                 windows: windows,
                 pinned: pinnedApp,
                 active: windows.some(toplevel => toplevel.activated)

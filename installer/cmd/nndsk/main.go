@@ -11,6 +11,7 @@ import (
 	"runtime/debug"
 	"syscall"
 
+	"minimal-desktop/installer/internal/exeicon"
 	"minimal-desktop/installer/internal/installer"
 	"minimal-desktop/installer/internal/tray"
 	"minimal-desktop/installer/internal/tui"
@@ -164,6 +165,34 @@ func runUpdate() error {
 	return nil
 }
 
+// runExeIcon: nndsk exe-icon --pid N. Extrae el icono del .exe del proceso (un
+// programa de Wine) a ~/.cache/nndsk/exe-icons y escribe la ruta del PNG; sale
+// con error, sin escribir nada, si el programa no tiene icono.
+func runExeIcon(args []string) error {
+	flags := flag.NewFlagSet("exe-icon", flag.ContinueOnError)
+	pid := flags.Int("pid", 0, "proceso del programa de Wine")
+	if err := flags.Parse(args); err != nil {
+		return err
+	}
+	if *pid <= 0 {
+		return errors.New("uso: nndsk exe-icon --pid N")
+	}
+	cache := os.Getenv("XDG_CACHE_HOME")
+	if cache == "" {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return err
+		}
+		cache = filepath.Join(home, ".cache")
+	}
+	path, err := exeicon.ForProcess(*pid, filepath.Join(cache, "nndsk/exe-icons"))
+	if err != nil {
+		return err
+	}
+	fmt.Println(path)
+	return nil
+}
+
 func run() error {
 	args := os.Args[1:]
 	if len(args) > 0 && (args[0] == "greeter-sync" || args[0] == "greeter-archive") {
@@ -175,6 +204,10 @@ func run() error {
 	}
 	if len(args) > 0 && args[0] == "update" {
 		return runUpdate()
+	}
+	if len(args) > 0 && args[0] == "exe-icon" {
+		// Icono de un programa de Wine (lo usa el Dock): imprime la ruta del PNG.
+		return runExeIcon(args[1:])
 	}
 	if len(args) > 0 && args[0] == "tray" {
 		// La bandeja de X11 (Wine, apps antiguas) en la barra; la arranca el
