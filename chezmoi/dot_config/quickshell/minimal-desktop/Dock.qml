@@ -306,6 +306,7 @@ PanelWindow {
         screen: dock.screen
         palette: dock.palette
         atBottom: true
+        showDelay: 0   // el nombre aparece al instante, como en macOS
         edgeOffset: dock.menuOffset
         wanted: target !== null
         text: target?.Accessible.name ?? ""

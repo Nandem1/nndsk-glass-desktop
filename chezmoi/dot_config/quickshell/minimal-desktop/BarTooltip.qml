@@ -13,12 +13,24 @@ PanelWindow {
     property real anchorX: 0
     property bool wanted: false
 
-    // Aparece tras una breve pausa sobre el elemento y se va en cuanto el puntero sale.
-    onWantedChanged: wanted ? delay.restart() : (delay.stop(), shown = false)
+    // Aparece tras una breve pausa sobre el elemento (showDelay, en ms; 0 es al
+    // instante, como el nombre de las apps del Dock en macOS) y se va en cuanto
+    // el puntero sale.
+    property int showDelay: 350
+    onWantedChanged: {
+        if (!wanted) {
+            delay.stop()
+            shown = false
+        } else if (showDelay <= 0) {
+            shown = true
+        } else {
+            delay.restart()
+        }
+    }
     property bool shown: false
     Timer {
         id: delay
-        interval: 350
+        interval: tip.showDelay
         onTriggered: tip.shown = tip.wanted
     }
 
