@@ -122,3 +122,14 @@ func TestGtkCSSDropsNoctalia(t *testing.T) {
 		t.Fatalf("no es idempotente: %q", again)
 	}
 }
+
+func TestVulkanMarkerFollowsXDGStateHome(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", "")
+	if got := vulkanMarker("/home/u"); got != "/home/u/.local/state/nndsk/no-vulkan" {
+		t.Errorf("marca por defecto: %s", got)
+	}
+	t.Setenv("XDG_STATE_HOME", "/estado")
+	if got := vulkanMarker("/home/u"); got != "/estado/nndsk/no-vulkan" {
+		t.Errorf("marca con XDG_STATE_HOME: %s", got)
+	}
+}

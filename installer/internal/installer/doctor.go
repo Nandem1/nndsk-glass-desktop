@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 )
 
@@ -37,6 +38,11 @@ func (in *Installer) Doctor() []Check {
 		checks = append(checks, Check{Name: "Quickshell", Detail: fmt.Sprintf("compilado para Qt %s; el sistema tiene Qt %s",
 			strings.Join(status.QuickshellBuilt, ", "), status.QtVersion),
 			Hint: in.Repo + "/packages/rebuild-quickshell"})
+	}
+
+	if marker := vulkanMarker(in.Home); fileExists(marker) {
+		checks = append(checks, Check{Name: "Gráficos del shell", Detail: "Quickshell falló con Vulkan y usa OpenGL (unos 50 MB más de RAM)",
+			Hint: "rm " + marker + " && systemctl --user restart " + ShellUnit})
 	}
 
 	switch status.HyprGlass {
@@ -137,6 +143,21 @@ func (in *Installer) Doctor() []Check {
 		}
 	}
 	return checks
+}
+
+// vulkanMarker es la marca que deja nndsk-shell cuando Quickshell no arrancó
+// con Vulkan: mientras exista, el shell usa el backend por defecto.
+func vulkanMarker(home string) string {
+	state := os.Getenv("XDG_STATE_HOME")
+	if state == "" {
+		state = filepath.Join(home, ".local/state")
+	}
+	return filepath.Join(state, "nndsk/no-vulkan")
+}
+
+func fileExists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
 }
 
 func firstLine(text string) string {

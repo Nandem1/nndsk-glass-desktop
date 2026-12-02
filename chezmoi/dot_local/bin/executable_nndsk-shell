@@ -1,0 +1,50 @@
+#!/bin/sh
+# Starts Quickshell with the profile's shell (used by minimal-desktop-quickshell.service).
+#
+# Quickshell uses much less memory (about 50 MB) with Qt's Vulkan backend than
+# with the default OpenGL one. Vulkan is used only when the machine has a real
+# Vulkan driver for an AMD, Intel or NVIDIA GPU (not a virtual or software one).
+# If Quickshell then exits with an error in its first seconds, the failure is
+# remembered and every later start uses the default backend, so a broken
+# driver can never leave the session without a shell.
+#
+#   NNDSK_RHI=opengl|vulkan   forces a backend (opengl also skips the detection)
+#   rm ~/.local/state/nndsk/no-vulkan   tries Vulkan again after a failure
+set -u
+shell="${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/minimal-desktop"
+marker="${XDG_STATE_HOME:-$HOME/.local/state}/nndsk/no-vulkan"
+
+has_vulkan_driver() {
+    [ -e "$marker" ] && return 1
+    ls /dev/dri/renderD* >/dev/null 2>&1 || return 1
+    for icd in radeon_icd intel_icd nvidia_icd; do
+        [ -e "/usr/share/vulkan/icd.d/$icd.json" ] && return 0
+    done
+    return 1
+}
+
+backend="${NNDSK_RHI:-}"
+if [ -z "$backend" ]; then
+    if has_vulkan_driver; then backend=vulkan; else backend=opengl; fi
+fi
+
+if [ "$backend" = vulkan ]; then
+    start=$(date +%s)
+    QSG_RHI_BACKEND=vulkan quickshell --no-duplicate --path "$shell"
+    status=$?
+    if [ "$status" -ne 0 ] && [ $(( $(date +%s) - start )) -lt 10 ]; then
+        mkdir -p "$(dirname "$marker")"
+        date > "$marker"
+        echo "nndsk-shell: Quickshell failed with Vulkan (status $status); trying the default backend." >&2
+        start=$(date +%s)
+        quickshell --no-duplicate --path "$shell"
+        status=$?
+        # It fails without Vulkan too: Vulkan was not the cause (for example, an
+        # error in the shell's QML), so it is not disabled.
+        if [ "$status" -ne 0 ] && [ $(( $(date +%s) - start )) -lt 10 ]; then
+            rm -f "$marker"
+        fi
+    fi
+    exit "$status"
+fi
+exec quickshell --no-duplicate --path "$shell"

@@ -9,7 +9,10 @@ ConditionEnvironment=XDG_CURRENT_DESKTOP=Hyprland
 Type=exec
 ExecCondition=/usr/bin/sh -c '! busctl --user status org.freedesktop.Notifications >/dev/null 2>&1'
 Environment=NNDSK_NOTIFICATIONS=1
-ExecStart=/usr/bin/quickshell --no-duplicate --path "%E/quickshell/minimal-desktop"
+# nndsk-shell picks the Vulkan backend when it is safe (about 50 MB less) and
+# falls back to the default one if Quickshell fails to start with it.
+Environment=MALLOC_CONF=background_thread:true,dirty_decay_ms:500,muzzy_decay_ms:0
+ExecStart=%h/.local/bin/nndsk-shell
 Restart=on-failure
 RestartSec=2s
 Slice=session.slice

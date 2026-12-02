@@ -1,0 +1,87 @@
+#!/bin/sh
+# Measures the memory of the profile's Quickshell under different settings, in a
+# nested Hyprland with an isolated home (nothing touches the running session).
+#
+#   scripts/measure-shell [--monitor NAME] [--launcher PATH] [variant...]
+#
+# A variant is  label  or  "label:VAR=value VAR2=value"  (environment for that run).
+# With no variant it measures the shell as it is ("base"). Each variant prints
+# the resident memory at rest and after opening every panel once.
+#
+#   scripts/measure-shell base vulkan:QSG_RHI_BACKEND=vulkan "both:QSG_RHI_BACKEND=vulkan MALLOC_CONF=background_thread:true"
+#   scripts/measure-shell --launcher chezmoi/dot_local/bin/executable_nndsk-shell nndsk-shell
+#
+# It opens a Hyprland window (1920x1080) over the chosen monitor for about 40 s
+# per variant, which can move the cursor: do not run it while gaming.
+set -eu
+
+repo=$(cd "$(dirname "$0")/.." && pwd)
+monitor=$(hyprctl monitors -j | jq -r '.[0].name')
+launcher=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --monitor) monitor=$2; shift 2 ;;
+        --launcher) launcher=$(cd "$(dirname "$2")" && pwd)/$(basename "$2"); shift 2 ;;
+        -h|--help) sed -n '2,15p' "$0"; exit 0 ;;
+        *) break ;;
+    esac
+done
+[ $# -gt 0 ] || set -- base
+for tool in hyprctl start-hyprland chezmoi jq quickshell; do
+    command -v "$tool" >/dev/null || { echo "Missing $tool" >&2; exit 2; }
+done
+[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] || { echo "Run it from a Hyprland session." >&2; exit 2; }
+
+work=$(mktemp -d -t nndsk-measure.XXXXXX)
+home=$work/home
+shell=$home/.config/quickshell/minimal-desktop
+mkdir -p "$home" "$work/cache"
+chezmoi --source "$repo/chezmoi" --destination "$home" apply --force --include=files,dirs,symlinks >/dev/null
+# The launcher script may live in the repo (a chezmoi file): the isolated home gets its own copy.
+[ -z "$launcher" ] || { mkdir -p "$home/.local/bin"; cp "$launcher" "$home/.local/bin/nndsk-shell"; chmod +x "$home/.local/bin/nndsk-shell"; }
+
+# Runs inside the nested Hyprland.
+cat > "$work/inner.sh" <<EOF
+#!/bin/sh
+export HOME=$home XDG_CONFIG_HOME=$home/.config XDG_DATA_HOME=$home/.local/share XDG_STATE_HOME=$home/.local/state XDG_CACHE_HOME=$work/cache
+cd $home
+sleep 2
+hyprctl dispatch 'hl.dsp.focus({ workspace = 1 })' > /dev/null
+measure() { # label stage pid
+    f=/proc/\$3/smaps_rollup
+    printf '%-28s %-11s rss=%4d MB  anon=%4d MB  pss=%4d MB\n' "\$1" "\$2" \$(awk '/^Rss:/{print \$2/1024}' \$f) \$(awk '/^Anonymous:/{print \$2/1024}' \$f) \$(awk '/^Pss:/{print \$2/1024}' \$f) >> $work/result.txt
+}
+while IFS= read -r spec <&3; do
+    label=\${spec%%:*}
+    vars=""; [ "\$label" = "\$spec" ] || vars=\${spec#*:}
+    if [ -n "$launcher" ]; then cmd="$home/.local/bin/nndsk-shell"; else cmd="quickshell -p $shell"; fi
+    env \$vars dbus-run-session -- sh -c "\$cmd > $work/qs-\$label.log 2>&1 & echo \\\$! > $work/pid; wait" &
+    sleep 30
+    wrapper=\$(cat $work/pid)
+    pid=\$(pgrep -P "\$wrapper" -x quickshell || echo "\$wrapper")
+    measure "\$label" rest "\$pid"
+    for panel in launcher clipboard wallpapers control notifications session; do
+        quickshell ipc --pid "\$pid" call \$panel toggle > /dev/null 2>&1; sleep 0.7
+        quickshell ipc --pid "\$pid" call \$panel toggle > /dev/null 2>&1; sleep 0.4
+    done
+    sleep 6
+    measure "\$label" "after use" "\$pid"
+    kill "\$pid" "\$wrapper" 2>/dev/null || true   # only these PIDs: never match by name
+    sleep 1
+    wait
+done 3< $work/specs
+echo done > $work/finished
+hyprctl dispatch 'hl.dsp.exit()'
+EOF
+printf '%s\n' "$@" > "$work/specs"
+chmod +x "$work/inner.sh"
+printf 'dofile("%s/.config/hypr/hyprland.lua")\nhl.monitor({ output = "WAYLAND-1", mode = "1920x1080@60", position = "0x0", scale = 1 })\nhl.on("hyprland.start", function () hl.exec_cmd("%s/inner.sh") end)\n' "$home" "$work" > "$home/.config/hypr/measure.lua"
+
+x=$(hyprctl monitors -j | jq -r --arg m "$monitor" '.[] | select(.name==$m) | .x')
+y=$(hyprctl monitors -j | jq -r --arg m "$monitor" '.[] | select(.name==$m) | .y')
+limit=$(( $# * 45 + 30 ))
+hyprctl dispatch "hl.dsp.exec_cmd('env HOME=$home HYPRLAND_NO_SD_VARS=1 timeout $limit start-hyprland -- --config $home/.config/hypr/measure.lua > $work/hypr.log 2>&1', { monitor = '$monitor', float = true, size = { 1920, 1080 }, move = { $x, $y }, no_initial_focus = true })" > /dev/null
+i=0
+while [ ! -e "$work/finished" ] && [ "$i" -lt "$limit" ]; do sleep 1; i=$((i + 1)); done
+cat "$work/result.txt" 2>/dev/null || echo "No result: see $work/hypr.log"
+rm -rf "$work"
