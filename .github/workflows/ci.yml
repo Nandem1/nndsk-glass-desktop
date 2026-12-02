@@ -15,7 +15,7 @@ jobs:
     container: archlinux:latest
     steps:
       - name: Herramientas
-        run: pacman -Syu --noconfirm --needed git go chezmoi dbus dconf xorg-server-xvfb lua
+        run: pacman -Syu --noconfirm --needed git go chezmoi dbus dconf xorg-server-xvfb lua qt6-declarative
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - name: Formato, vet y pruebas
         working-directory: installer
@@ -30,8 +30,9 @@ jobs:
           Xvfb :97 -screen 0 1280x720x24 -nolisten tcp &
           sleep 1
           NNDSK_TRAY_TEST_DISPLAY=:97 dbus-run-session -- go test -count=1 -v ./internal/tray -run Integration
-      - name: Login de respaldo, cargador de HyprGlass y aviso de pacman
+      - name: Login de respaldo, cargador de HyprGlass, aviso de pacman y lupa del Dock
         run: |
+          tests/dock-lens
           tests/greeter-session
           tests/hyprglass-loader
           tests/pacman-hook

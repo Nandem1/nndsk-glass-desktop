@@ -29,97 +29,24 @@ PanelWindow {
     property Item hoveredTile: null
     property Item tipTile: null     // el último icono señalado (para el globo)
 
-    // Lupa. magnification 1 la desactiva.
+    readonly property var apps: model.apps
+    // Lupa: toda la matemática está en DockLens (sin interfaz, probada sola).
+    // magnification 1 la desactiva.
     readonly property real magnification: Math.max(1, palette.dockMagnification)
-    readonly property real falloff: 2.4 * (iconSize + spacing) // alcance del efecto
-    // El puntero está sobre la cápsula o sobre la fila de iconos (que sobresale de ella).
-    readonly property bool magnifying: pillHover.hovered || rowHover.hovered
+    DockLens {
+        id: lens
+        apps: dock.apps
+        iconSize: dock.iconSize
+        spacing: dock.spacing
+        magnification: dock.magnification
+        // El puntero está sobre la cápsula o sobre la fila de iconos (que sobresale de ella).
+        hovering: pillHover.hovered || rowHover.hovered
+    }
     // Cuánto de lo que crece el icono más grande crece también la cápsula en alto
     // (0 = la repisa no cambia; 1 = crece igual que el icono). Como en macOS, la
     // cápsula crece a la mitad y el icono asoma por encima de ella.
     readonly property real shelfGrowth: 0.5
-    // Alto máximo que alcanza el icono más grande y cuánto sube la cápsula: solo
-    // dependen de si el puntero está dentro (hoverBlend), nunca de dónde está la
-    // lupa, para que al pasar de un icono a otro nada suba ni baje.
-    readonly property real growth: iconSize * (magnification - 1) * hoverBlend
-    // Posición del puntero en el Dock en reposo, desde el borde izquierdo de la fila.
-    property real cursorU: 0
-    // Como en macOS, al entrar la cápsula se ensancha UNA vez hasta el ancho que
-    // la lupa necesita en el peor caso y no vuelve a cambiar mientras el puntero
-    // está dentro: hay espacio de sobra y no hay desplazamientos de layout. Los
-    // iconos se reparten ese ancho (el espacio que sobra va a los huecos), así que
-    // al mover el puntero solo cambia qué icono está grande, no el ancho.
-    // hoverBlend (0 a 1) anima la entrada y la salida; lensU es cursorU suavizado.
-    property real hoverBlend: magnifying ? 1 : 0
-    Behavior on hoverBlend { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
-    property real lensU: cursorU
-    Behavior on lensU { enabled: dock.magnifying; NumberAnimation { duration: 60 } }
-
-    readonly property var apps: model.apps
-    // Es el primer icono sin anclar (donde va el separador). La lista puede
-    // cambiar mientras los iconos aún usan el índice anterior: se comprueba.
-    function firstUnpinned(index) {
-        const app = apps[index]
-        const previous = apps[index - 1]
-        return index > 0 && !!app && !!previous && !app.pinned && previous.pinned
-    }
-    // Centro de un icono en el Dock en reposo, desde el borde izquierdo de la fila.
-    function restCenter(index) {
-        let x = iconSize / 2
-        for (let i = 1; i <= index; i++) {
-            x += iconSize + spacing
-            if (firstUnpinned(i))
-                x += 1 + spacing
-        }
-        return x
-    }
-    readonly property real restRowWidth: {
-        let width = apps.length * iconSize + Math.max(0, apps.length - 1) * spacing
-        for (let i = 1; i < apps.length; i++)
-            if (firstUnpinned(i))
-                width += 1 + spacing
-        return width
-    }
     readonly property real restHeight: iconSize + topPadding + bottomPadding
-    // Aumento de un icono a esta distancia del punto de la lupa (coseno suave).
-    function bump(distance) {
-        if (magnification <= 1)
-            return 1
-        const t = Math.min(1, Math.abs(distance) / falloff)
-        return 1 + (magnification - 1) * 0.5 * (1 + Math.cos(Math.PI * t))
-    }
-    // Ancho extra máximo de la fila agrandada, con la lupa en cualquier punto.
-    readonly property real maxExtra: {
-        const count = apps.length
-        if (magnification <= 1 || count < 2)
-            return 0
-        const first = restCenter(0)
-        const last = restCenter(count - 1)
-        let best = 0
-        for (let u = first; u <= last; u += 4) {
-            let extra = 0
-            for (let i = 0; i < count; i++)
-                extra += iconSize * (bump(restCenter(i) - u) - 1)
-            best = Math.max(best, extra)
-        }
-        return best
-    }
-    readonly property real rowTarget: restRowWidth + hoverBlend * maxExtra
-    // Suma de los tamaños de los iconos con la lupa de ahora.
-    readonly property real sizeSum: {
-        let sum = 0
-        for (let i = 0; i < apps.length; i++)
-            sum += iconSize * (1 + (bump(restCenter(i) - lensU) - 1) * hoverBlend)
-        return sum
-    }
-    // Espacio extra por hueco para que la fila llene siempre rowTarget.
-    readonly property real slackPerGap: {
-        const count = apps.length
-        if (count < 2)
-            return 0
-        const separators = restRowWidth - count * iconSize - (count - 1) * spacing
-        return Math.max(2 - spacing, (rowTarget - sizeSum - (count - 1) * spacing - separators) / (count - 1))
-    }
     // Sigue al puntero (x en la cápsula): busca el icono más cercano y pasa su
     // posición dentro de él a coordenadas del Dock en reposo, así la lupa no
     // depende de lo agrandados que estén los iconos (sin realimentación).
@@ -141,10 +68,10 @@ PanelWindow {
         const tile = slots.itemAt(best).tileItem
         const center = slots.itemAt(best).x + tile.x + tile.width / 2
         const fraction = Math.max(-0.6, Math.min(0.6, (rowX - center) / tile.width))
-        cursorU = restCenter(best) + fraction * (iconSize + spacing)
+        lens.cursorU = lens.cursorFor(best, fraction)
     }
     // Distancia del borde de la pantalla a la parte alta del icono más grande.
-    readonly property real menuOffset: restHeight + growth + gap + 6
+    readonly property real menuOffset: restHeight + lens.growth + gap + 6
     // Posición horizontal de un elemento del dock en la pantalla.
     function screenX(item) {
         return ((screen?.width ?? width) - width) / 2 + item.mapToItem(null, item.width / 2, 0).x
@@ -155,8 +82,7 @@ PanelWindow {
     exclusionMode: ExclusionMode.Normal
     exclusiveZone: restHeight + gap
     // Tamaño máximo: la cápsula crece hacia arriba y a los lados dentro de él.
-    implicitWidth: restRowWidth + 2 * sidePadding + maxExtra + 4
-                   + (magnification - 1) * iconSize * (falloff / (iconSize + spacing) + 1)
+    implicitWidth: lens.restRowWidth + 2 * sidePadding + lens.maxExtra + 4
     // Alto máximo: la repisa en reposo y, encima, lo que sobresale el icono más grande.
     implicitHeight: bottomPadding + iconSize * magnification + 8
     // Solo la cápsula recibe el puntero; el resto de la ventana es transparente.
@@ -176,9 +102,9 @@ PanelWindow {
         id: pill
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
-        width: dock.rowTarget + 2 * dock.sidePadding
+        width: lens.rowTarget + 2 * dock.sidePadding
         // La repisa crece solo una parte de lo que crecen los iconos.
-        height: dock.restHeight + dock.shelfGrowth * dock.growth
+        height: dock.restHeight + dock.shelfGrowth * lens.growth
 
     GlassSurface {
         palette: dock.palette
@@ -216,7 +142,7 @@ PanelWindow {
         // Los iconos se apoyan abajo y crecen hacia arriba.
         anchors.bottom: parent.bottom
         anchors.bottomMargin: dock.bottomPadding
-        spacing: dock.spacing + dock.slackPerGap
+        spacing: dock.spacing + lens.slackPerGap
 
         HoverHandler {
             id: rowHover
@@ -231,7 +157,7 @@ PanelWindow {
                 id: slot
                 required property int index
                 required property var modelData
-                readonly property bool firstUnpinned: dock.firstUnpinned(index)
+                readonly property bool firstUnpinned: lens.firstUnpinned(index)
                 property alias tileItem: tile
                 // Los iconos se alinean por abajo mientras crecen.
                 y: row.height - height
@@ -252,8 +178,7 @@ PanelWindow {
                     palette: dock.palette
                     iconSize: dock.iconSize
                     plates: dock.plates
-                    // Aumento: lo anima hoverBlend (entrada y salida) y lensU (movimiento).
-                    zoom: 1 + (dock.bump(dock.restCenter(slot.index) - dock.lensU) - 1) * dock.hoverBlend
+                    zoom: lens.zoomOf(slot.index)
                     onPointerChanged: inside => {
                         if (inside) {
                             dock.hoveredTile = tile

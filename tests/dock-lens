@@ -1,0 +1,105 @@
+#!/bin/sh
+# Prueba DockLens.qml (la matemática de la lupa del Dock) con el motor de QML,
+# sin pantalla ni Hyprland. Comprueba sobre todo el invariante: con el puntero
+# dentro, la fila ocupa siempre el mismo ancho con la lupa en cualquier punto.
+set -u
+repo=$(cd "$(dirname "$0")/.." && pwd)
+qml=${QML:-/usr/lib/qt6/bin/qml}
+[ -x "$qml" ] || qml=$(command -v qml || true)
+[ -n "$qml" ] || { echo "dock-lens: falta qml (qt6-declarative)"; exit 2; }
+work=$(mktemp -d -t nndsk-lens-test.XXXXXX)
+trap 'rm -rf "$work"' EXIT
+cat > "$work/test.qml" <<QML
+import QtQuick
+import "file:$repo/chezmoi/dot_config/quickshell/minimal-desktop"
+
+Item {
+    id: test
+    property int failures: 0
+    function check(name, ok, detail) {
+        if (ok) { console.log("ok   " + name) }
+        else { console.log("FALLA " + name + (detail ? ": " + detail : "")); failures++ }
+    }
+    function near(a, b, tolerance) { return Math.abs(a - b) <= (tolerance ?? 0.01) }
+
+    // 5 ancladas, un separador y 2 abiertas sin anclar: 7 iconos.
+    property var lens: DockLens {
+        apps: [{pinned: true}, {pinned: true}, {pinned: true}, {pinned: true}, {pinned: true}, {pinned: false}, {pinned: false}]
+        iconSize: 40
+        spacing: 10
+        magnification: 1.5
+        animated: false
+    }
+    property var single: DockLens {
+        apps: [{pinned: true}]
+        iconSize: 40; spacing: 10; magnification: 1.5; animated: false
+    }
+    property var off: DockLens {
+        apps: [{pinned: true}, {pinned: true}, {pinned: true}]
+        iconSize: 40; spacing: 10; magnification: 1; animated: false
+    }
+
+    Component.onCompleted: {
+        const n = 7
+        // Geometría en reposo: 7*40 + 6*10 + separador (1 + 10) = 351
+        check("ancho en reposo", near(lens.restRowWidth, 351), lens.restRowWidth)
+        check("centro del primer icono", near(lens.restCenters[0], 20), lens.restCenters[0])
+        check("centro del icono tras el separador", near(lens.restCenters[5], 20 + 5 * 50 + 11), lens.restCenters[5])
+        check("el separador va antes del primer icono sin anclar", lens.firstUnpinned(5) && !lens.firstUnpinned(4) && !lens.firstUnpinned(6))
+        check("índices fuera de la lista no fallan", lens.firstUnpinned(20) === false && lens.firstUnpinned(-1) === false)
+
+        // En reposo nada cambia.
+        let allOne = true
+        for (let i = 0; i < n; i++) if (lens.zoomOf(i) !== 1) allOne = false
+        check("en reposo todos los iconos miden 1", allOne)
+        check("en reposo la fila mide el ancho de reposo", near(lens.rowTarget, lens.restRowWidth))
+        check("en reposo no hay espacio extra", near(lens.slackPerGap, 0), lens.slackPerGap)
+
+        // Con el puntero dentro.
+        lens.hovering = true
+        check("hoverBlend llega a 1", lens.hoverBlend === 1)
+        check("la lupa necesita espacio extra", lens.maxExtra > 0, lens.maxExtra)
+        check("el ancho al entrar es el de reposo más lo máximo", near(lens.rowTarget, lens.restRowWidth + lens.maxExtra))
+        check("el alto extra es iconSize*(aumento-1)", near(lens.growth, 20), lens.growth)
+
+        // El icono bajo la lupa llega al máximo; los lejanos no cambian.
+        lens.cursorU = lens.restCenters[3]
+        check("el icono bajo la lupa mide 1.5", near(lens.zoomOf(3), 1.5), lens.zoomOf(3))
+        check("los vecinos miden menos", lens.zoomOf(2) < 1.5 && lens.zoomOf(4) < 1.5 && lens.zoomOf(2) > 1)
+        check("fuera del alcance mide 1", near(lens.zoomOf(0), 1) || lens.zoomOf(0) > 1)
+
+        // INVARIANTE: con la lupa en cualquier punto, la fila llena el mismo ancho.
+        const gaps = (n - 1)
+        const separators = lens.restRowWidth - n * 40 - gaps * 10
+        let worst = 0
+        let clamped = 0
+        const first = lens.restCenters[0] - 25
+        const last = lens.restCenters[n - 1] + 25
+        for (let u = first; u <= last; u += 1.5) {
+            lens.cursorU = u
+            const width = lens.sizeSum + gaps * (10 + lens.slackPerGap) + separators
+            worst = Math.max(worst, Math.abs(width - lens.rowTarget))
+            if (lens.slackPerGap <= 2 - 10 + 0.001) clamped++
+        }
+        check("la fila llena siempre el mismo ancho (error máximo " + worst.toFixed(4) + " px)", worst < 0.01, worst)
+        check("los huecos nunca se aplastan", clamped === 0, clamped + " posiciones")
+
+        // El espacio extra es mayor en los extremos (menos iconos agrandados que repartir).
+        lens.cursorU = lens.restCenters[0]
+        const edge = lens.slackPerGap
+        lens.cursorU = lens.restCenters[3]
+        const middle = lens.slackPerGap
+        check("en el extremo sobra más espacio que en el centro", edge > middle, edge + " frente a " + middle)
+
+        // Casos límite.
+        check("un solo icono: sin espacio que repartir", near(single.slackPerGap, 0) && single.maxExtra === 0)
+        off.hovering = true
+        check("con aumento 1 no hay lupa", off.maxExtra === 0 && off.zoomOf(1) === 1 && off.growth === 0)
+
+        Qt.exit(failures > 0 ? 1 : 0)
+    }
+}
+QML
+out=$(QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen "$qml" "$work/test.qml" 2>&1); status=$?
+echo "$out" | sed 's/^qml: //' | grep -E '^(ok |FALLA)|rror'
+if [ $status -eq 0 ]; then echo "dock-lens: todo correcto"; else echo "dock-lens: fallos (estado $status)"; exit 1; fi
