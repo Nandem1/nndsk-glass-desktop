@@ -103,29 +103,41 @@ func (in *Installer) reloadQuickshell(original, applied map[string]*Snapshot) {
 	// Quickshell se recarga solo al cambiar cada archivo, y puede hacerlo a mitad
 	// de la escritura, con una mezcla de archivos nuevos y viejos (por ejemplo, un
 	// componente nuevo que aún no existe): esa recarga falla y no se repite sola.
-	// Basta con una recarga que termine después del último archivo escrito; si no
-	// llega, se pide por IPC, varias veces (los archivos ya están completos).
+	// Basta con una recarga que termine después del último archivo escrito: esta
+	// función corre cuando ya está todo escrito, y esa hora no se mueve aunque se
+	// pida otra recarga (si no, una recarga correcta registrada entre dos peticiones
+	// quedaría fuera de la siguiente búsqueda y se daría por fallida).
 	written := time.Now().Add(-time.Second)
 	loaded := func() bool {
 		log, _ := exec.Command("journalctl", "--user", "-u", ShellUnit, "--since",
 			fmt.Sprintf("@%d", written.Unix()), "-o", "cat", "--no-pager").Output()
 		return bytes.Contains(log, []byte("Configuration Loaded"))
 	}
-	for attempt := 0; attempt < 8; attempt++ {
-		time.Sleep(750 * time.Millisecond)
+	confirmed := func() bool {
 		if loaded() {
 			fmt.Fprintln(in.Out, "Quickshell recargó la configuración.")
+			return true
+		}
+		return false
+	}
+	for attempt := 0; attempt < 8; attempt++ {
+		time.Sleep(750 * time.Millisecond)
+		if confirmed() {
 			return
 		}
 		if attempt%2 == 1 {
 			// IPC del shell (shell reload); los shells anteriores solo atienden
 			// un cambio en shell.qml.
-			written = time.Now().Add(-time.Second)
 			if exec.Command("quickshell", "--path", filepath.Join(in.Destination, profile),
 				"ipc", "call", "shell", "reload").Run() != nil {
 				touch(entry)
 			}
 		}
+	}
+	// La última petición también necesita su tiempo para terminar de cargar.
+	time.Sleep(1500 * time.Millisecond)
+	if confirmed() {
+		return
 	}
 	// Sigue sin cargar: se muestra la causa que dejó Quickshell.
 	if log, _ := exec.Command("journalctl", "--user", "-u", ShellUnit, "--since", "-1min",
