@@ -38,8 +38,9 @@ Scope {
         // Los juegos de Steam no tienen .desktop, pero Steam instala steam_icon_<id>.
         const game = /^steam_app_(\d+)$/.exec(appId)
         const name = entry?.icon || (game ? "steam_icon_" + game[1] : appId.toLowerCase())
-        return name ? Quickshell.iconPath(name, "application-x-executable")
-                    : Quickshell.iconPath("application-x-executable")
+        // Vacío si el tema no tiene ese icono: el Dock dibuja entonces un icono de
+        // letra legible, en lugar del genérico gris de «application-x-executable».
+        return name ? Quickshell.iconPath(name, true) : ""
     }
 
     // Apps del Dock: ancladas en su orden y, después, las abiertas sin anclar.

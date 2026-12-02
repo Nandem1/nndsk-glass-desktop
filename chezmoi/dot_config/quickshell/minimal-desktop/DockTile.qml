@@ -22,6 +22,17 @@ Item {
     // esquinas redondeadas para no verse descuadrados.
     readonly property bool squareArt: /^steam_app_/.test(app.key) || !app.entry
     readonly property real radius: Math.round(width * 0.24)
+    // Apps sin icono en el tema (juegos de Wine, programas sin .desktop): se dibuja
+    // la inicial sobre una placa, con un tono estable por app, en vez de un icono
+    // genérico que no dice nada.
+    readonly property bool hasIcon: app.icon !== ""
+    readonly property string initial: (app.name || app.key || "?").trim().charAt(0).toUpperCase()
+    readonly property real hue: {
+        let hash = 0
+        for (const letter of String(app.key))
+            hash = (hash * 31 + letter.charCodeAt(0)) % 360
+        return hash / 360
+    }
 
     width: iconSize * zoom
     height: width
@@ -52,7 +63,27 @@ Item {
         fillMode: Image.PreserveAspectFit
         source: tile.app.icon
         asynchronous: true
-        visible: !tile.squareArt
+        visible: !tile.squareArt && tile.hasIcon
+    }
+
+    // Icono de letra para las apps sin icono.
+    Rectangle {
+        visible: !tile.hasIcon
+        anchors.centerIn: parent
+        width: tile.width * 0.9
+        height: width
+        radius: tile.radius
+        color: Qt.hsla(tile.hue, 0.30, 0.30, 1)
+        border.width: 1
+        border.color: Qt.hsla(tile.hue, 0.30, 0.50, 0.55)
+        Text {
+            anchors.centerIn: parent
+            text: tile.initial
+            color: Qt.hsla(tile.hue, 0.25, 0.92, 1)
+            font.family: tile.palette.fontFamily
+            font.weight: Font.DemiBold
+            font.pixelSize: Math.round(parent.width * 0.52)
+        }
     }
 
     // Recorte redondeado para los iconos cuadrados.
@@ -64,7 +95,7 @@ Item {
         layer.enabled: true
     }
     MultiEffect {
-        visible: tile.squareArt
+        visible: tile.squareArt && tile.hasIcon
         anchors.fill: art
         source: art
         maskEnabled: true
