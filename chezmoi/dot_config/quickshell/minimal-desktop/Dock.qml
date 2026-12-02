@@ -33,7 +33,12 @@ PanelWindow {
     // Lupa. magnification 1 la desactiva.
     readonly property real magnification: Math.max(1, palette.dockMagnification)
     readonly property real falloff: 2.4 * (iconSize + spacing) // alcance del efecto
-    property bool magnifying: false
+    // El puntero está sobre la cápsula o sobre la fila de iconos (que sobresale de ella).
+    readonly property bool magnifying: pillHover.hovered || rowHover.hovered
+    // Cuánto de lo que crece el icono más grande crece también la cápsula en alto
+    // (0 = la repisa no cambia; 1 = crece igual que el icono). Como en macOS, la
+    // cápsula crece a la mitad y el icono asoma por encima de ella.
+    readonly property real shelfGrowth: 0.5
     // Posición del puntero en el Dock en reposo, desde el borde izquierdo de la fila.
     property real cursorU: 0
     // Como en macOS, al entrar la cápsula se ensancha UNA vez hasta el ancho que
@@ -115,8 +120,7 @@ PanelWindow {
     // Sigue al puntero (x en la cápsula): busca el icono más cercano y pasa su
     // posición dentro de él a coordenadas del Dock en reposo, así la lupa no
     // depende de lo agrandados que estén los iconos (sin realimentación).
-    function trackCursor(x) {
-        const rowX = x - row.x
+    function trackCursor(rowX) {
         let best = -1
         let bestDistance = Infinity
         for (let i = 0; i < slots.count; i++) {
@@ -135,9 +139,9 @@ PanelWindow {
         const center = slots.itemAt(best).x + tile.x + tile.width / 2
         const fraction = Math.max(-0.6, Math.min(0.6, (rowX - center) / tile.width))
         cursorU = restCenter(best) + fraction * (iconSize + spacing)
-        magnifying = true
     }
-    readonly property real menuOffset: pill.height + gap + 6
+    // Distancia del borde de la pantalla a la parte alta del icono más grande.
+    readonly property real menuOffset: Math.max(pill.height, row.height + bottomPadding) + gap + 6
     // Posición horizontal de un elemento del dock en la pantalla.
     function screenX(item) {
         return ((screen?.width ?? width) - width) / 2 + item.mapToItem(null, item.width / 2, 0).x
@@ -150,9 +154,15 @@ PanelWindow {
     // Tamaño máximo: la cápsula crece hacia arriba y a los lados dentro de él.
     implicitWidth: restRowWidth + 2 * sidePadding + maxExtra + 4
                    + (magnification - 1) * iconSize * (falloff / (iconSize + spacing) + 1)
-    implicitHeight: iconSize * magnification + topPadding + bottomPadding
+    // Alto máximo: la repisa en reposo y, encima, lo que sobresale el icono más grande.
+    implicitHeight: bottomPadding + iconSize * magnification + 8
     // Solo la cápsula recibe el puntero; el resto de la ventana es transparente.
-    mask: Region { item: pill }
+    // Reciben el puntero la cápsula y los iconos (que sobresalen de ella); el
+    // resto de la ventana, transparente, deja pasar los clics.
+    mask: Region {
+        item: pill
+        regions: [Region { item: row }]
+    }
     color: "transparent"
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.namespace: "minimal-desktop-dock"
@@ -164,7 +174,8 @@ PanelWindow {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
         width: dock.rowTarget + 2 * dock.sidePadding
-        height: row.implicitHeight + dock.topPadding + dock.bottomPadding
+        // La repisa crece solo una parte de lo que crecen los iconos.
+        height: dock.restHeight + dock.shelfGrowth * (row.height - dock.iconSize)
 
     Rectangle {
         anchors.fill: parent
@@ -192,20 +203,25 @@ PanelWindow {
         }
     }
 
+    // Los manejadores van en la cápsula y en la fila (ancestros de los iconos) para
+    // cubrir también la parte de los iconos que sobresale de la cápsula.
     HoverHandler {
-        onPointChanged: dock.trackCursor(point.position.x)
-        onHoveredChanged: {
-            if (!hovered)
-                dock.magnifying = false
-        }
+        id: pillHover
+        onPointChanged: dock.trackCursor(pill.mapToItem(row, point.position.x, 0).x)
     }
 
     Row {
         id: row
         x: dock.sidePadding
-        anchors.top: parent.top
-        anchors.topMargin: dock.topPadding
+        // Los iconos se apoyan abajo y crecen hacia arriba.
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: dock.bottomPadding
         spacing: dock.spacing + dock.slackPerGap
+
+        HoverHandler {
+            id: rowHover
+            onPointChanged: dock.trackCursor(point.position.x)
+        }
 
         Repeater {
             id: slots
