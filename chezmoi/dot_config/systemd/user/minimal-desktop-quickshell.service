@@ -9,9 +9,12 @@ ConditionEnvironment=XDG_CURRENT_DESKTOP=Hyprland
 Type=exec
 ExecCondition=/usr/bin/sh -c '! busctl --user status org.freedesktop.Notifications >/dev/null 2>&1'
 Environment=NNDSK_NOTIFICATIONS=1
-# nndsk-shell picks the Vulkan backend when it is safe (about 50 MB less) and
+# jemalloc: Quickshell has about 50 threads and jemalloc defaults to 4 arenas per
+# core, each keeping its own free pages (narenas:2 saves about 90 MB, with the
+# same CPU time); free pages are returned after 500 ms.
+Environment=MALLOC_CONF=background_thread:true,dirty_decay_ms:500,muzzy_decay_ms:0,narenas:2
+# nndsk-shell picks the Vulkan backend when it is safe (about 45 MB less) and
 # falls back to the default one if Quickshell fails to start with it.
-Environment=MALLOC_CONF=background_thread:true,dirty_decay_ms:500,muzzy_decay_ms:0
 ExecStart=%h/.local/bin/nndsk-shell
 Restart=on-failure
 RestartSec=2s

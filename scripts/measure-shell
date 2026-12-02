@@ -11,6 +11,8 @@
 #   scripts/measure-shell base vulkan:QSG_RHI_BACKEND=vulkan "both:QSG_RHI_BACKEND=vulkan MALLOC_CONF=background_thread:true"
 #   scripts/measure-shell --launcher chezmoi/dot_local/bin/executable_nndsk-shell nndsk-shell
 #
+# PANELS="wallpapers launcher ..." changes the order in which the panels are opened.
+#
 # It opens a Hyprland window (1920x1080) over the chosen monitor for about 40 s
 # per variant, which can move the cursor: do not run it while gaming.
 set -eu
@@ -41,15 +43,18 @@ chezmoi --source "$repo/chezmoi" --destination "$home" apply --force --include=f
 [ -z "$launcher" ] || { mkdir -p "$home/.local/bin"; cp "$launcher" "$home/.local/bin/nndsk-shell"; chmod +x "$home/.local/bin/nndsk-shell"; }
 
 # Runs inside the nested Hyprland.
+PANELS="${PANELS:-launcher clipboard wallpapers control notifications session}"
 cat > "$work/inner.sh" <<EOF
 #!/bin/sh
 export HOME=$home XDG_CONFIG_HOME=$home/.config XDG_DATA_HOME=$home/.local/share XDG_STATE_HOME=$home/.local/state XDG_CACHE_HOME=$work/cache
 cd $home
+export LC_ALL=C
+DEBUG_LIBS=${DEBUG_LIBS:-}
 sleep 2
 hyprctl dispatch 'hl.dsp.focus({ workspace = 1 })' > /dev/null
 measure() { # label stage pid
     f=/proc/\$3/smaps_rollup
-    printf '%-28s %-11s rss=%4d MB  anon=%4d MB  pss=%4d MB\n' "\$1" "\$2" \$(awk '/^Rss:/{print \$2/1024}' \$f) \$(awk '/^Anonymous:/{print \$2/1024}' \$f) \$(awk '/^Pss:/{print \$2/1024}' \$f) >> $work/result.txt
+    printf '%-28s %-11s rss=%4d MB  anon=%4d MB  pss=%4d MB  cpu=%5.2f s\n' "\$1" "\$2" \$(awk '/^Rss:/{print \$2/1024}' \$f) \$(awk '/^Anonymous:/{print \$2/1024}' \$f) \$(awk '/^Pss:/{print \$2/1024}' \$f) \$(awk -v hz=\$(getconf CLK_TCK) '{print (\$14+\$15)/hz}' /proc/\$3/stat) >> $work/result.txt
 }
 while IFS= read -r spec <&3; do
     label=\${spec%%:*}
@@ -60,12 +65,31 @@ while IFS= read -r spec <&3; do
     wrapper=\$(cat $work/pid)
     pid=\$(pgrep -P "\$wrapper" -x quickshell || echo "\$wrapper")
     measure "\$label" rest "\$pid"
-    for panel in launcher clipboard wallpapers control notifications session; do
-        quickshell ipc --pid "\$pid" call \$panel toggle > /dev/null 2>&1; sleep 0.7
-        quickshell ipc --pid "\$pid" call \$panel toggle > /dev/null 2>&1; sleep 0.4
+    [ -z "\${DEBUG_LIBS:-}" ] || awk "{print \\\$6}" /proc/\$pid/maps | sort -u > $work/libs-before
+    first=0
+    last=\$(awk '/^Rss:/{print int(\$2/1024)}' /proc/\$pid/smaps_rollup)
+    for panel in $PANELS; do
+        t0=\$(date +%s%N)
+        quickshell ipc --pid "\$pid" call \$panel toggle > /dev/null 2>&1
+        first=\$(( first + (\$(date +%s%N) - t0) / 1000000 ))
+        sleep 0.7
+        quickshell ipc --pid "\$pid" call \$panel toggle > /dev/null 2>&1; sleep 1.2
+        now=\$(awk '/^Rss:/{print int(\$2/1024)}' /proc/\$pid/smaps_rollup)
+        echo "  \$label: after \$panel: \$now MB (+\$(( now - last )))" >> $work/result.txt
+        last=\$now
     done
     sleep 6
     measure "\$label" "after use" "\$pid"
+    if [ -n "\${DEBUG_LIBS:-}" ]; then
+        awk "{print \\\$6}" /proc/\$pid/maps | sort -u > $work/libs-after
+        echo "  new mappings after use (RSS MB):" >> $work/result.txt
+        for lib in \$(comm -13 $work/libs-before $work/libs-after | grep '^/'); do
+            awk -v l="\$lib" '/^[0-9a-f]+-[0-9a-f]+ /{n=\\\$6} /^Rss:/{if(n==l)r+=\\\$2} END{printf "    %6.1f  %s\\n", r/1024, l}' /proc/\$pid/smaps >> $work/result.txt
+        done
+    fi
+    echo "  \$label: first open of the 6 panels (IPC calls included): \$first ms" >> $work/result.txt
+    sleep 8
+    measure "\$label" "8 s later" "\$pid"
     kill "\$pid" "\$wrapper" 2>/dev/null || true   # only these PIDs: never match by name
     sleep 1
     wait
@@ -79,9 +103,12 @@ printf 'dofile("%s/.config/hypr/hyprland.lua")\nhl.monitor({ output = "WAYLAND-1
 
 x=$(hyprctl monitors -j | jq -r --arg m "$monitor" '.[] | select(.name==$m) | .x')
 y=$(hyprctl monitors -j | jq -r --arg m "$monitor" '.[] | select(.name==$m) | .y')
+PANELS="${PANELS:-launcher clipboard wallpapers control notifications session}"
 limit=$(( $# * 45 + 30 ))
 hyprctl dispatch "hl.dsp.exec_cmd('env HOME=$home HYPRLAND_NO_SD_VARS=1 timeout $limit start-hyprland -- --config $home/.config/hypr/measure.lua > $work/hypr.log 2>&1', { monitor = '$monitor', float = true, size = { 1920, 1080 }, move = { $x, $y }, no_initial_focus = true })" > /dev/null
 i=0
 while [ ! -e "$work/finished" ] && [ "$i" -lt "$limit" ]; do sleep 1; i=$((i + 1)); done
 cat "$work/result.txt" 2>/dev/null || echo "No result: see $work/hypr.log"
+errors=$(grep -h -i -E "error|cannot|failed|not defined|unavailable" "$work"/qs-*.log 2>/dev/null | sort | uniq -c | sort -rn | head -6 || true)
+[ -z "$errors" ] || { echo "Shell log (errors and warnings):"; echo "$errors"; }
 rm -rf "$work"

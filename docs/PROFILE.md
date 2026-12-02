@@ -265,18 +265,24 @@ Se probó en Hyprland anidado con la configuración completa renderizada: `confi
 
 ## Rendimiento del shell (1 de diciembre de 2026)
 
-Quickshell usaba unos 425 MB de RAM tras 40 minutos en el equipo del usuario, con un uso de CPU casi nulo en reposo (0,08 %, unos 9 cambios de contexto por segundo; el monitor del sistema lee `/proc` directamente). El problema era solo la memoria. Los datos de partida: el paquete de Arch ya enlaza jemalloc; el shell crea 14 ventanas de capa al arrancar, ninguna con carga diferida; y abrir cada panel una vez suma unos 57 MB que no se devuelven (el primer dibujo de cada ventana).
+Quickshell usaba unos 425 MB de RAM tras 40 minutos en el equipo del usuario, con un uso de CPU casi nulo en reposo (0,08 %, unos 9 cambios de contexto por segundo; el monitor del sistema lee `/proc` directamente). El problema era solo la memoria. Datos de partida: el paquete de Arch ya enlaza jemalloc; el proceso tiene unos 50 hilos; el shell crea 14 ventanas de capa al arrancar, ninguna con carga diferida.
 
-`scripts/measure-shell` mide la memoria del shell en un Hyprland anidado con una carpeta personal aislada, en reposo y después de abrir cada panel una vez (RSS en MB). Resultados:
+`scripts/measure-shell` mide la memoria del shell en un Hyprland anidado con una carpeta personal aislada, en reposo y después de abrir cada panel una vez (RSS en MB, y el tiempo de CPU del proceso). Resultados, de uno en uno y acumulados:
 
 | Configuración | Reposo | Tras abrir los paneles |
 | --- | --- | --- |
-| Shell sin cambios | 253 | 314 |
-| + `MALLOC_CONF` de jemalloc | 237 | 277 |
-| + backend Vulkan, con `nndsk-shell` | 207 | 241 |
+| Shell sin cambios (OpenGL, jemalloc por defecto) | 253 | 314 |
+| + `dirty_decay_ms:500`, `muzzy_decay_ms:0` | 237 | 277 |
+| + `narenas:2` | 187 | 204 |
+| + backend Vulkan (`nndsk-shell`) | **141** | **159** |
 
-- **jemalloc.** La unidad del shell fija `MALLOC_CONF=background_thread:true,dirty_decay_ms:500,muzzy_decay_ms:0`: Quickshell [documenta](https://git.outfoxxed.me/poz/quickshell/commit/a8506edbb931867d881d5b854f7d15cb74e9086f) que el motor QML y el recargador fragmentan el heap, y devolver antes las páginas libres recorta unos 20 MB tras el uso.
+En total, casi la mitad, con el mismo tiempo de CPU (0,31 s frente a 0,33 s al arrancar; 0,54 s frente a 0,60 s tras usar los paneles).
+
+- **Arenas de jemalloc (`narenas:2`), el mayor ahorro.** jemalloc crea por defecto 4 arenas por núcleo, y cada una retiene sus páginas libres. Con unos 50 hilos, la memoria propia del proceso (anónima) era de 104 MB en reposo y bajó a 38 MB. Se probaron 1, 2 y 4 arenas: 1 deja 159 MB tras el uso, 2 deja 148 y 4 deja 163. El decaimiento (`dirty_decay_ms:500`) recorta además unos 20 MB tras el uso: Quickshell [documenta](https://git.outfoxxed.me/poz/quickshell/commit/a8506edbb931867d881d5b854f7d15cb74e9086f) que su motor QML y el recargador fragmentan el heap.
 - **Vulkan.** `nndsk-shell` (en `~/.local/bin`) lanza Quickshell con `QSG_RHI_BACKEND=vulkan` solo si hay un controlador Vulkan real (AMD, Intel o NVIDIA) y un nodo de render. Si Quickshell falla en sus primeros 10 s con Vulkan, deja la marca `~/.local/state/nndsk/no-vulkan` y arranca con el backend por defecto; si también falla sin Vulkan, el culpable era otro y no deja la marca. `nndsk doctor` avisa si la marca existe. `NNDSK_RHI=opengl|vulkan` fuerza un backend. El lanzador existe para que un equipo sin Vulkan, o un controlador roto tras una actualización, nunca deje la sesión sin shell ni sin login.
-- **Descartado con medición.** El renderizado por software bajaba a 121 MB, pero Qt no dibuja `ShaderEffect` con ese backend y el shell usa `MultiEffect` en el desenfoque del bloqueo y en el Dock. Quitar el tema de plataforma `qt6ct` no cambió nada (234 frente a 233 MB). Cambiar de allocator no aplica: ya es jemalloc.
-- **Pendiente.** Carga diferida de los paneles de pantalla completa con `LazyLoader` (ganancia incierta: Qt no siempre devuelve la memoria de los objetos QML destruidos, QTBUG-105915), miniaturas del selector de fondos con `sourceSize`, y los 105 MB de `hyprpaper`. Se miden con `scripts/measure-shell` antes de aceptarlos.
-
+- **Descartado con medición.**
+  - Renderizado por software: bajaba a 121 MB, pero Qt no dibuja `ShaderEffect` con ese backend y el shell usa `MultiEffect` en el desenfoque del bloqueo y en el Dock.
+  - Carga diferida de los paneles con `LazyLoader`: ganaba 8 MB en reposo y nada tras usarlos (la ventana se destruye, pero el RSS no baja: QTBUG-105915), con unos 23 ms de latencia en la primera apertura de cada panel.
+  - Quitar el tema de plataforma `qt6ct`: no cambió nada (234 frente a 233 MB).
+  - `hyprpaper`: sus 105 MB de RSS son 71 MB de bibliotecas compartidas de Mesa (LLVM y gallium, las que ya usan Quickshell y Hyprland); su memoria propia es de 36 MB.
+- **Observado.** Abrir el selector de fondos por primera vez suma unos 31 MB con cualquier configuración de jemalloc y en cualquier orden de apertura, y los otros cinco paneles suman menos de 5 MB entre todos. Con `narenas:2` baja a unos 15. Las miniaturas ya usan `sourceSize`, `cache: false` y carga asíncrona, y no se cargan bibliotecas nuevas: es memoria dinámica del primer uso del selector.
