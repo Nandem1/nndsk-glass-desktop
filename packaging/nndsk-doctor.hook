@@ -1,5 +1,5 @@
 # Quickshell se compila contra una versión concreta de Qt y HyprGlass contra una
-# de Hyprland. Tras actualizarlos, nndsk doctor dice si hay que recompilar.
+# de Hyprland. Tras actualizarlos, avisa de lo que haga falta recompilar.
 [Trigger]
 Operation = Upgrade
 Type = Package
@@ -8,6 +8,7 @@ Target = hyprland
 Target = quickshell
 
 [Action]
-Description = Recordatorio de nndsk tras actualizar Qt, Hyprland o Quickshell
+Description = Comprobando que el perfil de nndsk siga al día con Qt, Hyprland y Quickshell
 When = PostTransaction
-Exec = /usr/bin/printf '  nndsk: Qt, Hyprland o Quickshell se actualizaron. Ejecuta «nndsk doctor» con tu usuario:\n  puede tocar recompilar Quickshell o HyprGlass.\n'
+NeedsTargets
+Exec = /usr/share/nndsk/pacman-hook

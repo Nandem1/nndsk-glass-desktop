@@ -24,5 +24,5 @@ hl.config({
 
 hl.on("hyprland.start", function()
     hl.exec_cmd("sh -c '. \"" .. dir .. "/greeter.env\"; quickshell --path \"" .. dir
-        .. "/shell/greeter.qml\"; hyprctl dispatch \"hl.dsp.exit()\"'")
+        .. "/shell/greeter.qml\"; [ $? -eq 0 ] || touch \"${NNDSK_GREETER_STATE:-/nonexistent}/failed\"; hyprctl dispatch \"hl.dsp.exit()\"'")
 end)

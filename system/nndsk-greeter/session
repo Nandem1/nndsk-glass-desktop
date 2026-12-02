@@ -2,9 +2,34 @@
 # Sesión del login de nndsk, que greetd ejecuta como el usuario greeter.
 # NNDSK_GREETER_DIR cambia la carpeta (para ensayos); NNDSK_GREETER_LOG=stderr
 # muestra los registros en lugar de descartarlos.
-set -eu
+#
+# Si el login gráfico no arranca (Hyprland se cae o Quickshell termina con un
+# error, por ejemplo tras actualizar Qt o Hyprland), pasa al login de texto de
+# greetd en la misma pantalla: nunca se queda el equipo sin poder entrar.
+# Un inicio de sesión correcto termina sin error (Quickshell sale tras lanzar
+# la sesión) y no activa el respaldo.
+set -u
 dir="${NNDSK_GREETER_DIR:-/var/lib/nndsk-greeter}"
 export NNDSK_GREETER_DIR="$dir"
+# hyprland.lua deja aquí la marca "failed" si Quickshell termina con error.
+state=$(mktemp -d "${TMPDIR:-/tmp}/nndsk-greeter.XXXXXX") || state=""
+export NNDSK_GREETER_STATE="$state"
 # Por defecto, sin salida: evita que los mensajes se pinten sobre la consola.
+exec 3>&1 4>&2
 [ -n "${NNDSK_GREETER_LOG:-}" ] || exec >/dev/null 2>&1
-exec start-hyprland -- --config "$dir/hyprland.lua"
+
+start=$(date +%s)
+status=0
+start-hyprland -- --config "$dir/hyprland.lua" || status=$?
+elapsed=$(( $(date +%s) - start ))
+
+failed=0
+[ "$status" -eq 0 ] || failed=1
+[ -n "$state" ] && [ -e "$state/failed" ] && failed=1
+[ "$elapsed" -ge 3 ] || failed=1
+[ -z "$state" ] || rm -rf "$state"
+[ "$failed" -eq 1 ] || exit 0
+
+exec 1>&3 2>&4
+echo "nndsk: el login gráfico no arrancó (estado $status); usando el login de texto." >&2
+exec agreety --cmd /bin/sh

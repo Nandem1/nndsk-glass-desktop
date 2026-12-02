@@ -1,6 +1,7 @@
 package installer
 
 import (
+	"bytes"
 	"fmt"
 	"io"
 	"os"
@@ -114,7 +115,8 @@ func CheckStatus(repo, home string) Status {
 		output, _ := exec.Command("systemctl", "is-enabled", SyncUnit+".path").Output()
 		watching = strings.TrimSpace(string(output)) == "enabled"
 	}
-	if err != nil || string(current) != string(wanted) || strings.TrimSpace(string(enabled)) != "enabled" || greeter != nil || !watching {
+	if err != nil || string(current) != string(wanted) || strings.TrimSpace(string(enabled)) != "enabled" || greeter != nil || !watching ||
+		!greeterFilesCurrent(repo, GreeterDir) {
 		status.LoginSteps = append(status.LoginSteps, "nndsk --setup-login")
 	}
 	return status
@@ -164,4 +166,21 @@ func (s Status) Print(out io.Writer) {
 	} else {
 		fmt.Fprintln(out, "Sistema: login del perfil (greetd) listo.")
 	}
+}
+
+// greeterFilesCurrent dice si la sesión y el Hyprland del login instalados en
+// dir son los del perfil (repo): tras actualizar nndsk cambian sin que cambie
+// nada de la cuenta del usuario, así que el vigilante no los reinstala solo.
+func greeterFilesCurrent(repo, dir string) bool {
+	for _, name := range []string{"session", "hyprland.lua"} {
+		wanted, err := os.ReadFile(filepath.Join(repo, "system/nndsk-greeter", name))
+		if err != nil {
+			return true // sin el perfil a mano no hay con qué comparar
+		}
+		installed, err := os.ReadFile(filepath.Join(dir, name))
+		if err != nil || !bytes.Equal(installed, wanted) {
+			return false
+		}
+	}
+	return true
 }

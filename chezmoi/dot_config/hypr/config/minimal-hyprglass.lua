@@ -9,10 +9,40 @@
 -- visible yet during that second run. Tested nested: startup, reloads,
 -- autoreload, missing file and first load during a reload.
 local plugin = (os.getenv("HOME") or "") .. "/.local/lib/nndsk/hyprglass.so"
+
+-- HyprGlass is built for one Hyprland version and build-hyprglass records it
+-- next to the plugin. After a Hyprland update the old build must not load (the
+-- Kawase rules remain until nndsk recompiles it), so the recorded version is
+-- compared with the installed one. When either is unknown (no stamp, not
+-- Arch) the plugin loads as before.
+local function read_line(path)
+    local handle = io.open(path, "rb")
+    if not handle then
+        return nil
+    end
+    local line = handle:read("*l")
+    handle:close()
+    return line and line:match("^%s*(.-)%s*$")
+end
+
+local function installed_hyprland()
+    local pipe = io.popen("pacman -Q hyprland 2>/dev/null")
+    if not pipe then
+        return nil
+    end
+    local line = pipe:read("*l")
+    pipe:close()
+    return line and line:match("^hyprland%s+(%S+)")
+end
+
 local file = io.open(plugin, "rb")
 if file then
     file:close()
-    hl.plugin.load(plugin)
+    local built = read_line((os.getenv("HOME") or "") .. "/.local/lib/nndsk/hyprglass.hyprland-version")
+    local installed = built and installed_hyprland()
+    if not (built and installed and built ~= installed) then
+        hl.plugin.load(plugin)
+    end
 end
 
 local glass = hl.plugin.hyprglass

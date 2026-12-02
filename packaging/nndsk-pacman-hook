@@ -1,0 +1,25 @@
+#!/bin/sh
+# Lo ejecuta pacman (como root) tras actualizar Qt, Hyprland o Quickshell, con
+# los paquetes cambiados por la entrada estándar. Avisa solo de lo que de verdad
+# hace falta, comprobando lo mismo que "nndsk doctor".
+set -u
+quickshell="${NNDSK_QUICKSHELL:-/usr/bin/quickshell}"
+
+hyprland_changed=0
+while read -r package; do
+    [ "$package" != hyprland ] || hyprland_changed=1
+done
+
+# Quickshell guarda en su ejecutable la versión de Qt con la que se compiló.
+qt=$(pacman -Q qt6-base 2>/dev/null | awk '{print $2}' | sed 's/-[^-]*$//')
+if [ -n "$qt" ] && [ -r "$quickshell" ] && ! tr '\0' '\n' < "$quickshell" | grep -qx -F "$qt"; then
+    printf '\n  nndsk: Quickshell está compilado para otra versión de Qt (el sistema tiene Qt %s).\n' "$qt"
+    printf '  Sin recompilarlo no arrancan la barra ni el login. ANTES de reiniciar o cerrar\n'
+    printf '  sesión, ejecuta con tu usuario «nndsk» y elige «Instalar todo».\n'
+fi
+
+if [ "$hyprland_changed" -eq 1 ]; then
+    printf '\n  nndsk: Hyprland se actualizó. HyprGlass (el vidrio) se recompila con «nndsk»;\n'
+    printf '  mientras tanto se usa el desenfoque normal y todo lo demás sigue igual.\n'
+fi
+exit 0

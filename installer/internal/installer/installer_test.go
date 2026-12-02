@@ -133,3 +133,33 @@ func TestVulkanMarkerFollowsXDGStateHome(t *testing.T) {
 		t.Errorf("marca con XDG_STATE_HOME: %s", got)
 	}
 }
+
+func TestGreeterFilesCurrent(t *testing.T) {
+	repo, installed := t.TempDir(), t.TempDir()
+	source := filepath.Join(repo, "system/nndsk-greeter")
+	if err := os.MkdirAll(source, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write := func(dir, name, content string) {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(source, "session", "nuevo")
+	write(source, "hyprland.lua", "lua")
+	if greeterFilesCurrent(repo, installed) {
+		t.Error("sin archivos instalados se tomó por al día")
+	}
+	write(installed, "session", "viejo")
+	write(installed, "hyprland.lua", "lua")
+	if greeterFilesCurrent(repo, installed) {
+		t.Error("una sesión distinta se tomó por al día")
+	}
+	write(installed, "session", "nuevo")
+	if !greeterFilesCurrent(repo, installed) {
+		t.Error("archivos iguales no se tomaron por al día")
+	}
+	if !greeterFilesCurrent(t.TempDir(), installed) {
+		t.Error("sin el perfil a mano debe dar por bueno lo instalado")
+	}
+}

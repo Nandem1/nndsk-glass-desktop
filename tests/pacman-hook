@@ -1,0 +1,29 @@
+#!/bin/sh
+# Prueba packaging/nndsk-pacman-hook con un pacman y un Quickshell simulados.
+set -u
+repo=$(cd "$(dirname "$0")/.." && pwd)
+work=$(mktemp -d -t nndsk-hook-test.XXXXXX)
+trap 'rm -rf "$work"' EXIT
+mkdir -p "$work/bin"
+printf '#!/bin/sh\necho "qt6-base 6.12.1-1.1"\n' > "$work/bin/pacman"
+chmod +x "$work/bin/pacman"
+failures=0
+run() { printf '%s\n' "$1" | NNDSK_QUICKSHELL=$work/quickshell PATH=$work/bin:$PATH sh "$repo/packaging/nndsk-pacman-hook"; }
+expect() { # descripción, texto, salida
+    if printf '%s' "$3" | grep -q -F "$2"; then echo "ok   $1"; else echo "FALLA $1: no dice «$2»"; failures=$((failures + 1)); fi
+}
+refuse() {
+    if printf '%s' "$3" | grep -q -F "$2"; then echo "FALLA $1: dice «$2»"; failures=$((failures + 1)); else echo "ok   $1"; fi
+}
+# Un ejecutable con "\0 versión \0" entre otros datos, como el de Quickshell.
+binary() { printf 'datos\0%s\0xx\0%s\0zz\0' "$1" "6.2.1" > "$work/quickshell"; }
+binary 6.12.1
+out=$(run qt6-base); refuse "Quickshell al día con Qt: sin aviso de Qt" "Quickshell está compilado" "$out"
+binary 6.11.3
+out=$(run qt6-base); expect "Quickshell de otro Qt: avisa" "Quickshell está compilado para otra versión de Qt (el sistema tiene Qt 6.12.1)" "$out"
+expect "dice qué hacer" "ANTES de reiniciar" "$out"
+out=$(run hyprland); expect "Hyprland actualizado: menciona HyprGlass" "HyprGlass" "$out"
+binary 6.12.1
+refuse "Hyprland solo: no habla de Quickshell" "Quickshell está" "$(run hyprland)"
+out=$(run quickshell); [ -z "$out" ] && echo "ok   solo Quickshell actualizado y al día: silencio" || { echo "FALLA: habló sin necesidad: $out"; failures=$((failures + 1)); }
+[ "$failures" -eq 0 ] && echo "pacman-hook: todo correcto" || { echo "pacman-hook: $failures fallos"; exit 1; }

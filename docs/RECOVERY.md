@@ -12,6 +12,12 @@ gráfica, **Ctrl+Alt+F1**. Si `nndsk` está instalado como paquete, el comando e
 
 ## El login no aparece o no deja entrar
 
+Si el login gráfico del perfil no arranca (por ejemplo, porque una actualización
+de Qt dejó a Quickshell sin recompilar), la pantalla pasa sola al **login de
+texto de greetd**: escribes tu usuario y contraseña y entras a una terminal.
+Desde ahí, ejecuta `nndsk` y elige «Instalar todo»: recompila lo que falte.
+También puedes usar los comandos de abajo.
+
 ```bash
 nndsk --restore-login
 sudo systemctl restart greetd
@@ -30,7 +36,7 @@ Hyprland. Si Hyprland se actualizó y el escritorio no arranca, desactívalo:
 mv ~/.local/lib/nndsk/hyprglass.so ~/.local/lib/nndsk/hyprglass.so.disabled
 ```
 
-Sin él, las superficies flotantes usan el desenfoque Kawase. Para recuperarlo,
+Desde la versión 1.17 el perfil ya no carga HyprGlass si su versión no coincide con la de Hyprland instalado, así que esto solo hace falta en un equipo con una versión anterior. Sin él, las superficies flotantes usan el desenfoque Kawase. Para recuperarlo,
 recompílalo con `packages/build-hyprglass` (o `nndsk` → «Instalar todo») y
 borra el archivo `.disabled`. `nndsk doctor` avisa cuando no coincide.
 

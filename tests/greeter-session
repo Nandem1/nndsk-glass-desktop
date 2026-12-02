@@ -1,0 +1,39 @@
+#!/bin/sh
+# Prueba system/nndsk-greeter/session con un start-hyprland y un agreety
+# simulados: el login de texto solo debe aparecer si el gráfico falla.
+set -u
+repo=$(cd "$(dirname "$0")/.." && pwd)
+work=$(mktemp -d -t nndsk-greeter-test.XXXXXX)
+trap 'rm -rf "$work"' EXIT
+mkdir -p "$work/bin"
+
+cat > "$work/bin/start-hyprland" <<'FAKE'
+#!/bin/sh
+# FAKE_MODE: ok | crash | quickshell-failed | instant
+case "$FAKE_MODE" in
+    ok) sleep 4; exit 0 ;;
+    crash) sleep 4; exit 134 ;;
+    quickshell-failed) sleep 4; touch "$NNDSK_GREETER_STATE/failed"; exit 0 ;;
+    instant) exit 0 ;;
+esac
+FAKE
+cat > "$work/bin/agreety" <<'FAKE'
+#!/bin/sh
+echo "agreety $*" >> "$LOG"
+FAKE
+chmod +x "$work/bin/start-hyprland" "$work/bin/agreety"
+
+failures=0
+check() { # modo, ¿debe usar el login de texto? (sí|no)
+    : > "$work/log"
+    FAKE_MODE=$1 LOG=$work/log NNDSK_GREETER_DIR=$work PATH=$work/bin:$PATH sh "$repo/system/nndsk-greeter/session" 2>/dev/null
+    if grep -q '^agreety --cmd /bin/sh$' "$work/log"; then used=sí; else used=no; fi
+    if [ "$used" = "$2" ]; then echo "ok   $1: login de texto = $used"; else echo "FALLA $1: login de texto = $used, se esperaba $2"; failures=$((failures + 1)); fi
+}
+check ok no
+check crash sí
+check quickshell-failed sí
+check instant sí
+leftover=$(ls -d "${TMPDIR:-/tmp}"/nndsk-greeter.* 2>/dev/null | wc -l)
+[ "$leftover" -eq 0 ] && echo "ok   sin carpetas temporales sobrantes" || { echo "FALLA: quedan $leftover carpetas temporales"; failures=$((failures + 1)); }
+[ "$failures" -eq 0 ] && echo "greeter-session: todo correcto" || { echo "greeter-session: $failures fallos"; exit 1; }

@@ -1,0 +1,32 @@
+#!/bin/sh
+# Prueba que minimal-hyprglass.lua solo cargue HyprGlass si coincide con la
+# versión de Hyprland instalada (pacman simulado y una carpeta personal vacía).
+set -u
+repo=$(cd "$(dirname "$0")/.." && pwd)
+work=$(mktemp -d -t nndsk-hyprglass-test.XXXXXX)
+trap 'rm -rf "$work"' EXIT
+mkdir -p "$work/bin" "$work/home/.local/lib/nndsk"
+printf '#!/bin/sh\n[ "${FAKE_PACMAN:-}" = none ] && exit 1\necho "hyprland ${FAKE_PACMAN:-0.57.2-2.1}"\n' > "$work/bin/pacman"
+chmod +x "$work/bin/pacman"
+cat > "$work/run.lua" <<LUA
+local loaded = false
+hl = setmetatable({ plugin = { load = function() loaded = true end } },
+                  { __index = function() return function() end end })
+dofile("$repo/chezmoi/dot_config/hypr/config/minimal-hyprglass.lua")
+io.write(loaded and "load" or "skip")
+LUA
+lib="$work/home/.local/lib/nndsk"
+failures=0
+check() { # descripción, esperado, pacman simulado
+    got=$(HOME=$work/home PATH=$work/bin:$PATH FAKE_PACMAN=${3:-} lua "$work/run.lua")
+    if [ "$got" = "$2" ]; then echo "ok   $1: $got"; else echo "FALLA $1: $got, se esperaba $2"; failures=$((failures + 1)); fi
+}
+check "sin el complemento" skip
+: > "$lib/hyprglass.so"
+check "sin registro de versión" load
+echo "0.57.2-2.1" > "$lib/hyprglass.hyprland-version"
+check "misma versión" load
+echo "0.56.9-1.1" > "$lib/hyprglass.hyprland-version"
+check "versión anterior de Hyprland" skip
+check "sin pacman (no se puede comparar)" load none
+[ "$failures" -eq 0 ] && echo "hyprglass-loader: todo correcto" || { echo "hyprglass-loader: $failures fallos"; exit 1; }

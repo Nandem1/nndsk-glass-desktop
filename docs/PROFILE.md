@@ -286,3 +286,12 @@ En total, casi la mitad, con el mismo tiempo de CPU (0,31 s frente a 0,33 s al a
   - Quitar el tema de plataforma `qt6ct`: no cambió nada (234 frente a 233 MB).
   - `hyprpaper`: sus 105 MB de RSS son 71 MB de bibliotecas compartidas de Mesa (LLVM y gallium, las que ya usan Quickshell y Hyprland); su memoria propia es de 36 MB.
 - **Observado.** Abrir el selector de fondos por primera vez suma unos 31 MB con cualquier configuración de jemalloc y en cualquier orden de apertura, y los otros cinco paneles suman menos de 5 MB entre todos. Con `narenas:2` baja a unos 15. Las miniaturas ya usan `sourceSize`, `cache: false` y carga asíncrona, y no se cargan bibliotecas nuevas: es memoria dinámica del primer uso del selector.
+
+## Resistencia a actualizaciones (2 de diciembre de 2026)
+
+Quickshell se compila para una versión de Qt y HyprGlass para una de Hyprland, así que una actualización de Arch puede romperlos. Tres protecciones, todas con prueba en la CI:
+
+- **El login nunca deja fuera** (`tests/greeter-session`). `system/nndsk-greeter/session` ejecuta el login gráfico y, si Hyprland se cae, termina con error, o Quickshell sale con un código distinto de cero (`hyprland.lua` deja la marca `failed` en una carpeta temporal), pasa a `agreety`, el login de texto de greetd, en la misma pantalla. Un inicio de sesión correcto no activa el respaldo: Quickshell sale con 0 tras lanzar la sesión (`Greetd.launch(…, true)`). Una salida en menos de 3 s también cuenta como fallo. Para que llegue al login tras `nndsk update`, `nndsk doctor` y el instalador comparan ahora `session` y `hyprland.lua` instalados con los del paquete (antes solo el vigilante los reinstalaba, y solo cuando cambiaba algo de la cuenta).
+- **HyprGlass solo si coincide** (`tests/hyprglass-loader`). `minimal-hyprglass.lua` compara la versión registrada por `build-hyprglass` con `pacman -Q hyprland` y no carga un plugin de otra versión (se usa Kawase hasta recompilar). Sin registro de versión o sin pacman, carga como antes.
+- **El aviso de pacman dice qué falta** (`tests/pacman-hook`). `packaging/nndsk-pacman-hook` comprueba como root la versión de Qt dentro del ejecutable de Quickshell, la misma comprobación que `nndsk doctor`, y avisa solo si no coincide («ANTES de reiniciar…»); y si Hyprland cambió, avisa de HyprGlass. Si todo está bien, no dice nada.
+
