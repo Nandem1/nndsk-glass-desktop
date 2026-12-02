@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Effects
 import Quickshell
 import Quickshell.Wayland
 
@@ -181,12 +180,9 @@ PanelWindow {
         // La repisa crece solo una parte de lo que crecen los iconos.
         height: dock.restHeight + dock.shelfGrowth * dock.growth
 
-    Rectangle {
-        anchors.fill: parent
+    GlassSurface {
+        palette: dock.palette
         radius: 20
-        color: dock.palette.floatingGlass
-        border.width: 1
-        border.color: dock.palette.glassEdge
         // Resalta el Dock mientras se arrastra una app sobre él.
         Rectangle {
             anchors.fill: parent
@@ -250,102 +246,25 @@ PanelWindow {
                     color: dock.palette.strongGlassEdge
                 }
 
-                Item {
+                DockTile {
                     id: tile
-                    // Los iconos cuadrados (juegos de Steam, apps sin .desktop) se
-                    // recortan con esquinas redondeadas para no verse descuadrados.
-                    readonly property bool squareArt: /^steam_app_/.test(slot.modelData.key) || !slot.modelData.entry
-                    readonly property real radius: Math.round(width * 0.24)
-                    // Aumento por la lupa, con animación corta.
+                    app: slot.modelData
+                    palette: dock.palette
+                    iconSize: dock.iconSize
+                    plates: dock.plates
                     // Aumento: lo anima hoverBlend (entrada y salida) y lensU (movimiento).
-                    readonly property real zoom: 1 + (dock.bump(dock.restCenter(slot.index) - dock.lensU) - 1) * dock.hoverBlend
-                    width: dock.iconSize * zoom
-                    height: width
-                    scale: press.pressed ? 0.92 : 1
-                    Behavior on scale { NumberAnimation { duration: 90 } }
-                    Accessible.role: Accessible.Button
-                    Accessible.name: slot.modelData.name
-
-                    // Variante "plates": todos los iconos sobre la misma placa, como en macOS.
-                    Rectangle {
-                        visible: dock.plates && !tile.squareArt
-                        anchors.fill: parent
-                        radius: tile.radius
-                        color: Qt.alpha(dock.palette.textPrimary, 0.10)
-                        border.width: 1
-                        border.color: dock.palette.glassEdge
-                    }
-
-                    Image {
-                        id: art
-                        anchors.centerIn: parent
-                        readonly property real side: tile.squareArt ? tile.width * (dock.plates ? 1 : 0.9)
-                                                    : tile.width * (dock.plates ? 0.74 : 1)
-                        width: side
-                        height: side
-                        sourceSize.width: dock.iconSize * 2
-                        sourceSize.height: dock.iconSize * 2
-                        fillMode: Image.PreserveAspectFit
-                        source: slot.modelData.icon
-                        asynchronous: true
-                        visible: !tile.squareArt
-                    }
-
-                    // Recorte redondeado para los iconos cuadrados.
-                    Rectangle {
-                        id: roundMask
-                        anchors.fill: art
-                        radius: tile.radius * art.side / tile.width
-                        visible: false
-                        layer.enabled: true
-                    }
-                    MultiEffect {
-                        visible: tile.squareArt
-                        anchors.fill: art
-                        source: art
-                        maskEnabled: true
-                        maskSource: roundMask
-                        maskThresholdMin: 0.5
-                        maskSpreadAtMin: 1.0
-                    }
-
-                    // Punto de app abierta, bajo el icono; más claro si es la activa.
-                    Rectangle {
-                        visible: slot.modelData.windows.length > 0
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        anchors.top: parent.bottom
-                        anchors.topMargin: 3
-                        width: 4
-                        height: 4
-                        radius: 2
-                        color: dock.palette.textPrimary
-                        opacity: slot.modelData.active ? 1 : 0.55
-                    }
-
-                    HoverHandler {
-                        id: hover
-                        onHoveredChanged: {
-                            if (hovered) {
-                                dock.hoveredTile = tile
-                                dock.tipTile = tile
-                            }
-                            else if (dock.hoveredTile === tile)
-                                dock.hoveredTile = null
+                    zoom: 1 + (dock.bump(dock.restCenter(slot.index) - dock.lensU) - 1) * dock.hoverBlend
+                    onPointerChanged: inside => {
+                        if (inside) {
+                            dock.hoveredTile = tile
+                            dock.tipTile = tile
+                        } else if (dock.hoveredTile === tile) {
+                            dock.hoveredTile = null
                         }
                     }
-                    TapHandler {
-                        id: press
-                        acceptedButtons: Qt.LeftButton
-                        onTapped: dock.model.activate(slot.modelData)
-                    }
-                    TapHandler {
-                        acceptedButtons: Qt.MiddleButton
-                        onTapped: dock.model.launch(slot.modelData)
-                    }
-                    TapHandler {
-                        acceptedButtons: Qt.RightButton
-                        onTapped: dock.menuRequested(slot.modelData, dock.screenX(tile))
-                    }
+                    onActivated: dock.model.activate(slot.modelData)
+                    onLaunched: dock.model.launch(slot.modelData)
+                    onMenuRequested: dock.menuRequested(slot.modelData, dock.screenX(tile))
                 }
             }
         }

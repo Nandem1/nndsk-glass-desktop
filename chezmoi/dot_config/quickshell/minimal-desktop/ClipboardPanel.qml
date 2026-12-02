@@ -111,12 +111,9 @@ PanelWindow {
         onCleared: panel.close()
     }
 
-    Rectangle {
-        anchors.fill: parent
+    GlassSurface {
+        palette: panel.palette
         radius: panel.palette.launcherRadius
-        color: panel.palette.floatingGlass
-        border.width: 1
-        border.color: panel.palette.glassEdge
     }
 
     Column {

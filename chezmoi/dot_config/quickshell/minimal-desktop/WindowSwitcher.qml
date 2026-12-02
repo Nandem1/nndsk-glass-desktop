@@ -110,12 +110,9 @@ PanelWindow {
     WlrLayershell.namespace: "minimal-desktop-switcher"
     WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
-    Rectangle {
-        anchors.fill: parent
+    GlassSurface {
+        palette: switcher.palette
         radius: 24
-        color: switcher.palette.floatingGlass
-        border.width: 1
-        border.color: switcher.palette.glassEdge
     }
 
     Item {

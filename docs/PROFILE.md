@@ -304,3 +304,9 @@ Al pasar el puntero por el Dock, el icono de debajo crece hasta `[dock] magnific
 - **Geometría.** La ventana del Dock es del tamaño máximo (transparente) y solo reserva el espacio en reposo (`exclusiveZone`), así las ventanas no se mueven al pasar el puntero. `mask: Region { item: pill }` deja pasar los clics fuera de la cápsula. Con `magnification = 1` la ventana mide 260×58, como antes.
 - **El nombre aparece al instante** (`showDelay: 0`) y el globo espera 120 ms antes de ocultarse (`hideDelay`): al pasar entre dos iconos solo cambia de texto y de sitio. Sin esa gracia, un barrido continuo costaba 1,47 s de CPU cada 4 s; con ella, unos 0,5 s (en reposo, 0 a 0,01 s).
 - **Error corregido de paso.** La lista de apps del Dock se calculaba antes de que `DesktopEntries` terminara de cargar y quedaba vacía en un escritorio sin ventanas. Ahora depende de la carga de las apps instaladas.
+
+## Refactorización del shell (3 de diciembre de 2026)
+
+- **`GlassSurface.qml`** reemplaza diez copias del fondo de vidrio (rectángulo translúcido con borde fino) de los paneles, menús, globos y el Dock: el aspecto del vidrio se ajusta en un solo sitio. Solo cambia el radio y, en el Lanzador opaco, el color (`tint`). Comprobado en el Hyprland aislado: el Lanzador, el centro de control y el Dock se ven igual.
+- **`DockTile.qml`** es un icono del Dock (imagen con esquinas redondeadas, punto de app abierta, ratón). No conoce la lupa: recibe `zoom` y emite `pointerChanged`, `activated`, `launched` y `menuRequested`. `Dock.qml` bajó de 371 a 290 líneas y se queda con la lupa y el diseño de la fila. Comprobado: el borde superior de la cápsula sigue en el mismo píxel con la lupa en cualquier icono.
+

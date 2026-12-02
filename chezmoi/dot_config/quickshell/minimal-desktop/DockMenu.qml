@@ -98,12 +98,9 @@ PanelWindow {
     WlrLayershell.namespace: "minimal-desktop-dockmenu"
     WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
-    Rectangle {
-        anchors.fill: parent
+    GlassSurface {
+        palette: menu.palette
         radius: 14
-        color: menu.palette.floatingGlass
-        border.width: 1
-        border.color: menu.palette.glassEdge
     }
 
     Column {

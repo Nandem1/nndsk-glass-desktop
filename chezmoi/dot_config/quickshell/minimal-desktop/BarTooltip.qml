@@ -72,12 +72,9 @@ PanelWindow {
     WlrLayershell.namespace: "minimal-desktop-tooltip"
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
-    Rectangle {
-        anchors.fill: parent
+    GlassSurface {
+        palette: tip.palette
         radius: 10
-        color: tip.palette.floatingGlass
-        border.width: 1
-        border.color: tip.palette.glassEdge
     }
 
     Text {

@@ -79,12 +79,9 @@ PanelWindow {
         onCleared: center.close()
     }
 
-    Rectangle {
-        anchors.fill: parent
+    GlassSurface {
+        palette: center.palette
         radius: 16
-        color: center.palette.floatingGlass
-        border.width: 1
-        border.color: center.palette.glassEdge
     }
 
     component SectionTitle: Text {

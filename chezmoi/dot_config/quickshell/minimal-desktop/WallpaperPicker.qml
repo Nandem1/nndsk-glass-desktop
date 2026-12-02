@@ -103,12 +103,9 @@ PanelWindow {
         onCleared: picker.close()
     }
 
-    Rectangle {
-        anchors.fill: parent
+    GlassSurface {
+        palette: picker.palette
         radius: picker.palette.launcherRadius
-        color: picker.palette.floatingGlass
-        border.width: 1
-        border.color: picker.palette.glassEdge
     }
 
     Column {

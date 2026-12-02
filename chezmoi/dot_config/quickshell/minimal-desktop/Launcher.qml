@@ -88,12 +88,10 @@ PanelWindow {
     WlrLayershell.namespace: "minimal-desktop-launcher"
     WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
-    Rectangle {
-        anchors.fill: parent
+    GlassSurface {
+        palette: launcher.palette
         radius: launcher.palette.launcherRadius
-        color: launcher.opaque ? launcher.palette.surface : launcher.palette.floatingGlass
-        border.width: 1
-        border.color: launcher.palette.glassEdge
+        tint: launcher.opaque ? launcher.palette.surface : launcher.palette.floatingGlass
     }
 
     Column {

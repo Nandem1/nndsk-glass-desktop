@@ -99,12 +99,9 @@ PanelWindow {
         onCleared: menu.close()
     }
 
-    Rectangle {
-        anchors.fill: parent
+    GlassSurface {
+        palette: menu.palette
         radius: 14
-        color: menu.palette.floatingGlass
-        border.width: 1
-        border.color: menu.palette.glassEdge
     }
 
     Column {
