@@ -36,6 +36,16 @@ PanelWindow {
     property bool magnifying: false
     // Posición del puntero en el Dock en reposo, desde el borde izquierdo de la fila.
     property real cursorU: 0
+    // Como en macOS, al entrar la cápsula se ensancha UNA vez hasta el ancho que
+    // la lupa necesita en el peor caso y no vuelve a cambiar mientras el puntero
+    // está dentro: hay espacio de sobra y no hay desplazamientos de layout. Los
+    // iconos se reparten ese ancho (el espacio que sobra va a los huecos), así que
+    // al mover el puntero solo cambia qué icono está grande, no el ancho.
+    // hoverBlend (0 a 1) anima la entrada y la salida; lensU es cursorU suavizado.
+    property real hoverBlend: magnifying ? 1 : 0
+    Behavior on hoverBlend { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+    property real lensU: cursorU
+    Behavior on lensU { enabled: dock.magnifying; NumberAnimation { duration: 60 } }
 
     readonly property var apps: model.apps
     // Es el primer icono sin anclar (donde va el separador). La lista puede
@@ -63,12 +73,44 @@ PanelWindow {
         return width
     }
     readonly property real restHeight: iconSize + topPadding + bottomPadding
-    // Aumento de un icono a esta distancia del puntero (coseno suave).
-    function zoomAt(distance) {
-        if (!magnifying || magnification <= 1)
+    // Aumento de un icono a esta distancia del punto de la lupa (coseno suave).
+    function bump(distance) {
+        if (magnification <= 1)
             return 1
         const t = Math.min(1, Math.abs(distance) / falloff)
         return 1 + (magnification - 1) * 0.5 * (1 + Math.cos(Math.PI * t))
+    }
+    // Ancho extra máximo de la fila agrandada, con la lupa en cualquier punto.
+    readonly property real maxExtra: {
+        const count = apps.length
+        if (magnification <= 1 || count < 2)
+            return 0
+        const first = restCenter(0)
+        const last = restCenter(count - 1)
+        let best = 0
+        for (let u = first; u <= last; u += 4) {
+            let extra = 0
+            for (let i = 0; i < count; i++)
+                extra += iconSize * (bump(restCenter(i) - u) - 1)
+            best = Math.max(best, extra)
+        }
+        return best
+    }
+    readonly property real rowTarget: restRowWidth + hoverBlend * maxExtra
+    // Suma de los tamaños de los iconos con la lupa de ahora.
+    readonly property real sizeSum: {
+        let sum = 0
+        for (let i = 0; i < apps.length; i++)
+            sum += iconSize * (1 + (bump(restCenter(i) - lensU) - 1) * hoverBlend)
+        return sum
+    }
+    // Espacio extra por hueco para que la fila llene siempre rowTarget.
+    readonly property real slackPerGap: {
+        const count = apps.length
+        if (count < 2)
+            return 0
+        const separators = restRowWidth - count * iconSize - (count - 1) * spacing
+        return Math.max(2 - spacing, (rowTarget - sizeSum - (count - 1) * spacing - separators) / (count - 1))
     }
     // Sigue al puntero (x en la cápsula): busca el icono más cercano y pasa su
     // posición dentro de él a coordenadas del Dock en reposo, así la lupa no
@@ -106,7 +148,7 @@ PanelWindow {
     exclusionMode: ExclusionMode.Normal
     exclusiveZone: restHeight + gap
     // Tamaño máximo: la cápsula crece hacia arriba y a los lados dentro de él.
-    implicitWidth: restRowWidth + 2 * sidePadding
+    implicitWidth: restRowWidth + 2 * sidePadding + maxExtra + 4
                    + (magnification - 1) * iconSize * (falloff / (iconSize + spacing) + 1)
     implicitHeight: iconSize * magnification + topPadding + bottomPadding
     // Solo la cápsula recibe el puntero; el resto de la ventana es transparente.
@@ -121,7 +163,7 @@ PanelWindow {
         id: pill
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
-        width: row.implicitWidth + 2 * dock.sidePadding
+        width: dock.rowTarget + 2 * dock.sidePadding
         height: row.implicitHeight + dock.topPadding + dock.bottomPadding
 
     Rectangle {
@@ -163,7 +205,7 @@ PanelWindow {
         x: dock.sidePadding
         anchors.top: parent.top
         anchors.topMargin: dock.topPadding
-        spacing: dock.spacing
+        spacing: dock.spacing + dock.slackPerGap
 
         Repeater {
             id: slots
@@ -195,8 +237,8 @@ PanelWindow {
                     readonly property bool squareArt: /^steam_app_/.test(slot.modelData.key) || !slot.modelData.entry
                     readonly property real radius: Math.round(width * 0.24)
                     // Aumento por la lupa, con animación corta.
-                    property real zoom: dock.zoomAt(dock.restCenter(slot.index) - dock.cursorU)
-                    Behavior on zoom { NumberAnimation { duration: 90; easing.type: Easing.OutQuad } }
+                    // Aumento: lo anima hoverBlend (entrada y salida) y lensU (movimiento).
+                    readonly property real zoom: 1 + (dock.bump(dock.restCenter(slot.index) - dock.lensU) - 1) * dock.hoverBlend
                     width: dock.iconSize * zoom
                     height: width
                     scale: press.pressed ? 0.92 : 1
