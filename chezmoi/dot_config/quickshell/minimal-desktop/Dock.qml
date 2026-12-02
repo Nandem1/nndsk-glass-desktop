@@ -8,11 +8,13 @@ import Quickshell.Wayland
 // las abiertas sin anclar, con un punto bajo las que tienen ventanas.
 // Se puede soltar en él una app arrastrada desde Spotlight para anclarla.
 //
-// Lupa: al pasar el puntero, el icono de debajo crece hasta `magnification`
-// veces y sus vecinos menos, según la distancia; la cápsula se ajusta a ellos.
+// Lupa, como en macOS: al pasar el puntero, el icono de debajo crece hasta
+// `magnification` veces y sus vecinos menos, según la distancia. La cápsula de
+// vidrio (la repisa) no cambia de altura: los iconos sobresalen por encima, y
+// solo se ensancha un poco porque los iconos se separan al crecer.
 // La ventana es del tamaño máximo (transparente y sin recibir clics fuera de la
-// cápsula) y reserva solo el espacio del Dock en reposo, así las ventanas no se
-// mueven al pasar el puntero.
+// cápsula y los iconos) y reserva solo el espacio del Dock en reposo, así las
+// ventanas no se mueven al pasar el puntero.
 PanelWindow {
     id: dock
 
@@ -32,7 +34,8 @@ PanelWindow {
     // Lupa. magnification 1 la desactiva.
     readonly property real magnification: Math.max(1, palette.dockMagnification)
     readonly property real falloff: 2.4 * (iconSize + spacing) // alcance del efecto
-    property bool magnifying: false
+    // El puntero está sobre la cápsula o sobre la fila de iconos (que sobresale de ella).
+    readonly property bool magnifying: pillHover.hovered || rowHover.hovered
     // Posición del puntero en el Dock en reposo, desde el borde izquierdo de la fila.
     property real cursorU: 0
 
@@ -72,8 +75,7 @@ PanelWindow {
     // Sigue al puntero (x en la cápsula): busca el icono más cercano y pasa su
     // posición dentro de él a coordenadas del Dock en reposo, así la lupa no
     // depende de lo agrandados que estén los iconos (sin realimentación).
-    function trackCursor(x) {
-        const rowX = x - row.x
+    function trackCursor(rowX) {
         let best = -1
         let bestDistance = Infinity
         for (let i = 0; i < slots.count; i++) {
@@ -92,9 +94,9 @@ PanelWindow {
         const center = slots.itemAt(best).x + tile.x + tile.width / 2
         const fraction = Math.max(-0.6, Math.min(0.6, (rowX - center) / tile.width))
         cursorU = restCenter(best) + fraction * (iconSize + spacing)
-        magnifying = true
     }
-    readonly property real menuOffset: pill.height + gap + 6
+    // Distancia del borde de la pantalla a la parte alta del icono más grande.
+    readonly property real menuOffset: Math.max(pill.height, row.height + bottomPadding) + gap + 6
     // Posición horizontal de un elemento del dock en la pantalla.
     function screenX(item) {
         return ((screen?.width ?? width) - width) / 2 + item.mapToItem(null, item.width / 2, 0).x
@@ -107,21 +109,26 @@ PanelWindow {
     // Tamaño máximo: la cápsula crece hacia arriba y a los lados dentro de él.
     implicitWidth: restRowWidth + 2 * sidePadding
                    + (magnification - 1) * iconSize * (falloff / (iconSize + spacing) + 1)
-    implicitHeight: iconSize * magnification + topPadding + bottomPadding
-    // Solo la cápsula recibe el puntero; el resto de la ventana es transparente.
-    mask: Region { item: pill }
+    // Alto máximo: la repisa en reposo y, encima, lo que sobresale el icono más grande.
+    implicitHeight: bottomPadding + iconSize * magnification + 8
+    // Solo la cápsula y los iconos reciben el puntero; el resto de la ventana,
+    // que es transparente, deja pasar los clics.
+    mask: Region {
+        item: pill
+        regions: [Region { item: row }]
+    }
     color: "transparent"
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.namespace: "minimal-desktop-dock"
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
-    // La cápsula de vidrio: pegada abajo y centrada, crece con los iconos.
+    // La cápsula de vidrio (la repisa): pegada abajo y centrada, solo se ensancha.
     Item {
         id: pill
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
         width: row.implicitWidth + 2 * dock.sidePadding
-        height: row.implicitHeight + dock.topPadding + dock.bottomPadding
+        height: dock.restHeight   // la repisa no cambia de altura
 
     Rectangle {
         anchors.fill: parent
@@ -149,20 +156,25 @@ PanelWindow {
         }
     }
 
+    // El puntero sobre la cápsula (sus márgenes) y sobre la fila de iconos, que
+    // incluye la parte que sobresale de la cápsula y los huecos entre iconos.
     HoverHandler {
-        onPointChanged: dock.trackCursor(point.position.x)
-        onHoveredChanged: {
-            if (!hovered)
-                dock.magnifying = false
-        }
+        id: pillHover
+        onPointChanged: dock.trackCursor(pill.mapToItem(row, point.position.x, 0).x)
     }
 
     Row {
         id: row
         x: dock.sidePadding
-        anchors.top: parent.top
-        anchors.topMargin: dock.topPadding
+        // Los iconos se apoyan abajo y crecen hacia arriba, sobre la repisa.
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: dock.bottomPadding
         spacing: dock.spacing
+
+        HoverHandler {
+            id: rowHover
+            onPointChanged: dock.trackCursor(point.position.x)
+        }
 
         Repeater {
             id: slots
