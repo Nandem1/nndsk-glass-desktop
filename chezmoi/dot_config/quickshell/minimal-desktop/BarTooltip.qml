@@ -17,14 +17,27 @@ PanelWindow {
     // instante, como el nombre de las apps del Dock en macOS) y se va en cuanto
     // el puntero sale.
     property int showDelay: 350
+    // Gracia antes de ocultarse (ms): si el puntero pasa de un elemento al
+    // siguiente dentro de ese tiempo, el globo no se oculta ni se vuelve a crear,
+    // solo cambia de texto y de sitio (crear y destruir la ventana en cada hueco
+    // entre iconos costaba CPU al mover el ratón por el Dock).
+    property int hideDelay: 0
     onWantedChanged: {
         if (!wanted) {
             delay.stop()
-            shown = false
-        } else if (showDelay <= 0) {
-            shown = true
+            if (hideDelay > 0 && shown)
+                grace.restart()
+            else
+                shown = false
         } else {
-            delay.restart()
+            grace.stop()
+            if (shown) {
+                // ya visible: se queda y se actualiza
+            } else if (showDelay <= 0) {
+                shown = true
+            } else {
+                delay.restart()
+            }
         }
     }
     property bool shown: false
@@ -32,6 +45,11 @@ PanelWindow {
         id: delay
         interval: tip.showDelay
         onTriggered: tip.shown = tip.wanted
+    }
+    Timer {
+        id: grace
+        interval: tip.hideDelay
+        onTriggered: tip.shown = false
     }
 
     // Bajo la barra (por defecto) o sobre el Dock, a edgeOffset del borde inferior.

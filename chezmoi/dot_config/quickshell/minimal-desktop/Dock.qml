@@ -30,6 +30,7 @@ PanelWindow {
     readonly property int bottomPadding: 10 // incluye el punto de app abierta
     readonly property int spacing: 10
     property Item hoveredTile: null
+    property Item tipTile: null     // el último icono señalado (para el globo)
 
     // Lupa. magnification 1 la desactiva.
     readonly property real magnification: Math.max(1, palette.dockMagnification)
@@ -47,15 +48,30 @@ PanelWindow {
         const previous = apps[index - 1]
         return index > 0 && !!app && !!previous && !app.pinned && previous.pinned
     }
-    // Centro de un icono en el Dock en reposo, desde el borde izquierdo de la fila.
-    function restCenter(index) {
+    // Centro de cada icono en el Dock en reposo, desde el borde izquierdo de la
+    // fila (se recalcula solo cuando cambia la lista de apps).
+    readonly property var restCenters: {
+        const centers = []
         let x = iconSize / 2
-        for (let i = 1; i <= index; i++) {
-            x += iconSize + spacing
-            if (firstUnpinned(i))
-                x += 1 + spacing
+        for (let i = 0; i < apps.length; i++) {
+            if (i > 0) {
+                x += iconSize + spacing
+                if (firstUnpinned(i))
+                    x += 1 + spacing
+            }
+            centers.push(x)
         }
-        return x
+        return centers
+    }
+    function restCenter(index) {
+        return restCenters[index] ?? 0
+    }
+    // Ancho extra antes de cada icono (el separador de las apps sin anclar).
+    readonly property var separatorsBefore: {
+        const extras = []
+        for (let i = 0; i < apps.length; i++)
+            extras.push(firstUnpinned(i) ? 1 + spacing : 0)
+        return extras
     }
     readonly property real restRowWidth: {
         let width = apps.length * iconSize + Math.max(0, apps.length - 1) * spacing
@@ -65,35 +81,72 @@ PanelWindow {
         return width
     }
     readonly property real restHeight: iconSize + topPadding + bottomPadding
-    // Aumento de un icono a esta distancia del puntero (coseno suave).
-    function zoomAt(distance) {
-        if (!magnifying || magnification <= 1)
+    // Aumento de un icono a esta distancia del punto de la lupa (coseno suave).
+    function bump(distance) {
+        if (magnification <= 1)
             return 1
         const t = Math.min(1, Math.abs(distance) / falloff)
         return 1 + (magnification - 1) * 0.5 * (1 + Math.cos(Math.PI * t))
     }
-    // Sigue al puntero (x en la cápsula): busca el icono más cercano y pasa su
-    // posición dentro de él a coordenadas del Dock en reposo, así la lupa no
-    // depende de lo agrandados que estén los iconos (sin realimentación).
-    function trackCursor(rowX) {
-        let best = -1
-        let bestDistance = Infinity
-        for (let i = 0; i < slots.count; i++) {
-            const slot = slots.itemAt(i)
-            if (!slot)
-                continue
-            const distance = Math.abs(rowX - (slot.x + slot.tileItem.x + slot.tileItem.width / 2))
-            if (distance < bestDistance) {
-                best = i
-                bestDistance = distance
+    function zoomAt(distance) {
+        return magnifying ? bump(distance) : 1
+    }
+    // Dónde cae, en la fila agrandada con la lupa puesta en `u` (coordenadas del
+    // Dock en reposo), ese mismo punto `u`, medido desde el centro de la fila.
+    // Un solo recorrido, sin crear objetos: se evalúa muchas veces por evento.
+    function lensOffset(u) {
+        const centers = restCenters
+        const extras = separatorsBefore
+        const count = centers.length
+        let x = 0
+        let previousCenter = 0
+        let previousRest = 0
+        let position = NaN
+        for (let i = 0; i < count; i++) {
+            const size = iconSize * bump(centers[i] - u)
+            x += extras[i]
+            const center = x + size / 2
+            if (isNaN(position)) {
+                if (i === 0 && u <= centers[0])
+                    position = center + (u - centers[0])
+                else if (i > 0 && u <= centers[i])
+                    position = previousCenter + (u - previousRest) / (centers[i] - previousRest) * (center - previousCenter)
             }
+            previousCenter = center
+            previousRest = centers[i]
+            x += size + spacing
         }
-        if (best < 0)
+        if (isNaN(position))
+            position = previousCenter + (u - previousRest)
+        return position - (x - spacing) / 2
+    }
+    property real lastRowX: -1e9
+    onMagnifyingChanged: {
+        if (!magnifying)
+            lastRowX = -1e9
+    }
+    // Sigue al puntero (rowX: su x en la fila, en píxeles de ahora). Busca el
+    // punto `u` del Dock en reposo que, con la lupa puesta ahí y el Dock
+    // ensanchado, queda justo bajo el puntero: así la lupa se mueve de forma
+    // continua con el cursor, el Dock se ensancha lo justo y no hay saltos. Solo
+    // depende de la posición respecto al centro (el Dock es simétrico), no de los
+    // tamaños animados: no oscila. Se omiten movimientos de menos de medio píxel.
+    function trackCursor(rowX) {
+        const count = restCenters.length
+        if (count === 0 || Math.abs(rowX - lastRowX) < 0.5)
             return
-        const tile = slots.itemAt(best).tileItem
-        const center = slots.itemAt(best).x + tile.x + tile.width / 2
-        const fraction = Math.max(-0.6, Math.min(0.6, (rowX - center) / tile.width))
-        cursorU = restCenter(best) + fraction * (iconSize + spacing)
+        lastRowX = rowX
+        const offset = rowX - row.width / 2
+        let low = restCenters[0] - (iconSize + spacing) / 2
+        let high = restCenters[count - 1] + (iconSize + spacing) / 2
+        for (let step = 0; step < 14; step++) {
+            const middle = (low + high) / 2
+            if (lensOffset(middle) < offset)
+                low = middle
+            else
+                high = middle
+        }
+        cursorU = (low + high) / 2
     }
     // Distancia del borde de la pantalla a la parte alta del icono más grande.
     readonly property real menuOffset: Math.max(pill.height, row.height + bottomPadding) + gap + 6
@@ -274,8 +327,10 @@ PanelWindow {
                     HoverHandler {
                         id: hover
                         onHoveredChanged: {
-                            if (hovered)
+                            if (hovered) {
                                 dock.hoveredTile = tile
+                                dock.tipTile = tile
+                            }
                             else if (dock.hoveredTile === tile)
                                 dock.hoveredTile = null
                         }
@@ -302,13 +357,16 @@ PanelWindow {
     // Nombre de la app al pasar el puntero, sobre el Dock.
     BarTooltip {
         id: tooltip
-        readonly property Item target: dock.hoveredTile
+        // El último icono señalado: durante la gracia entre dos iconos el globo
+        // conserva su texto y su sitio en lugar de vaciarse.
+        readonly property Item target: dock.tipTile
         screen: dock.screen
         palette: dock.palette
         atBottom: true
         showDelay: 0   // el nombre aparece al instante, como en macOS
+        hideDelay: 120
         edgeOffset: dock.menuOffset
-        wanted: target !== null
+        wanted: dock.hoveredTile !== null
         text: target?.Accessible.name ?? ""
         anchorX: target ? dock.screenX(target) : 0
     }
