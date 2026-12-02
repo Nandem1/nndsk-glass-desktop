@@ -22,6 +22,7 @@ QtObject {
     readonly property int workspacesPerMonitor: {{ .workspaces.perMonitor }}
     readonly property var dockPinned: [{{ range $i, $id := .dock.pinned }}{{ if $i }}, {{ end }}"{{ $id }}"{{ end }}]
     readonly property int dockIconSize: {{ .dock.iconSize }}
+    readonly property real dockMagnification: {{ .dock.magnification | default 1.5 }}
     readonly property string dockStyle: "{{ .dock.style }}"
     readonly property int inset: {{ .graphite.geometry.barInset }}
     readonly property string fontFamily: "{{ .graphite.font.family }}"

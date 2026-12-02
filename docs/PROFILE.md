@@ -295,3 +295,14 @@ Quickshell se compila para una versión de Qt y HyprGlass para una de Hyprland, 
 - **HyprGlass solo si coincide** (`tests/hyprglass-loader`). `minimal-hyprglass.lua` compara la versión registrada por `build-hyprglass` con `pacman -Q hyprland` y no carga un plugin de otra versión (se usa Kawase hasta recompilar). Sin registro de versión o sin pacman, carga como antes.
 - **El aviso de pacman dice qué falta** (`tests/pacman-hook`). `packaging/nndsk-pacman-hook` comprueba como root la versión de Qt dentro del ejecutable de Quickshell, la misma comprobación que `nndsk doctor`, y avisa solo si no coincide («ANTES de reiniciar…»); y si Hyprland cambió, avisa de HyprGlass. Si todo está bien, no dice nada.
 
+## Lupa del Dock (2 de diciembre de 2026)
+
+Al pasar el puntero por el Dock, el icono de debajo crece hasta `[dock] magnification` veces (1,5 por defecto; 1 la desactiva) y sus vecinos menos, según la distancia (un coseno suave con alcance de 2,4 iconos); la cápsula de vidrio se ensancha y crece con ellos, con una animación de 90 ms.
+
+- **Geometría.** La ventana del Dock es del tamaño máximo (transparente) y solo reserva el espacio del Dock en reposo (`exclusiveZone`), así las ventanas no se mueven al pasar el puntero. `mask: Region { item: pill }` hace que solo la cápsula reciba el puntero. Con `magnification = 1` la ventana mide 260×58, como antes.
+- **Sin realimentación.** Los iconos crecen y se desplazan bajo el puntero, así que medir distancias con las posiciones agrandadas oscilaría. `trackCursor` busca el icono más cercano y pasa la posición del puntero dentro de él a coordenadas del Dock en reposo; el icono bajo el cursor queda bajo el cursor.
+- **Vidrio.** Hyprland pinta el desenfoque (`ignore_alpha`) y HyprGlass (máscara de contorno) solo donde hay cápsula, no en el resto de la ventana.
+- **Costo.** 0,01 s de CPU en 4 s en reposo; 0,26 s en 4 s con un barrido continuo del puntero (unos 200 movimientos por segundo), solo mientras se mueve el ratón.
+- **Probado** en el Hyprland aislado moviendo el cursor virtual (`hl.dsp.cursor.move`, saliendo y entrando de la cápsula en cada posición): reposo, primero, segundo, central y último icono, puntero sobre la ventana pero fuera de la cápsula (sin lupa) y salida.
+- **Error corregido de paso.** La lista de apps del Dock se calculaba antes de que `DesktopEntries` terminara de cargar y no se recalculaba hasta que aparecía una ventana: en un escritorio sin ventanas el Dock quedaba vacío. Ahora depende de la carga de las apps instaladas.
+

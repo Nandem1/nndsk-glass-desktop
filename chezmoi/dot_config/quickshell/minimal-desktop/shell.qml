@@ -106,7 +106,7 @@ ShellRoot {
             screen: modelData
             palette: theme
             model: dockModel
-            onMenuRequested: (app, x) => dockMenu.open(app, modelData, x, implicitHeight + gap + 6)
+            onMenuRequested: (app, x) => dockMenu.open(app, modelData, x, menuOffset)
         }
     }
 

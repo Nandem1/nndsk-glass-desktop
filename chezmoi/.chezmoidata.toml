@@ -52,6 +52,9 @@ modifier = "ALT"
 # se guardan en ~/.local/state/nndsk/dock.json.
 pinned = ["org.gnome.Nautilus", "zen", "kitty", "discord", "steam"]
 iconSize = 40
+# Lupa al pasar el puntero: aumento del icono bajo el puntero (los vecinos
+# crecen menos). 1 la desactiva; en macOS ronda 1.5 a 1.7.
+magnification = 1.5
 # "plain": iconos tal cual (los cuadrados con esquinas redondeadas).
 # "plates": todos sobre una placa redondeada, como en macOS.
 style = "plain"

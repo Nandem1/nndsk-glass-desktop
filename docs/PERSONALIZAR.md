@@ -89,6 +89,7 @@ fill = ["zen", "firefox", "code", "mpv", "org.gnome.nautilus"]   # apps que, sol
 [data.dock]
 iconSize = 44
 style = "plates"          # iconos sobre una placa, como en macOS
+magnification = 1.6       # lupa al pasar el puntero (1 la desactiva; por defecto 1.5)
 ```
 
 Después, `nndsk --apply`. Las apps fijadas en el Dock se gestionan desde el

@@ -44,6 +44,9 @@ Scope {
 
     // Apps del Dock: ancladas en su orden y, después, las abiertas sin anclar.
     readonly property var apps: {
+        // Depende de la lista de apps instaladas: DesktopEntries las carga después
+        // del arranque y sin esto el Dock quedaba vacío hasta que se abría una ventana.
+        void DesktopEntries.applications.values.length
         const groups = {}
         const order = []
         for (const toplevel of Hyprland.toplevels.values) {

@@ -7,6 +7,12 @@ import Quickshell.Wayland
 // espacio, así las ventanas no quedan debajo. Apps ancladas, un separador y
 // las abiertas sin anclar, con un punto bajo las que tienen ventanas.
 // Se puede soltar en él una app arrastrada desde Spotlight para anclarla.
+//
+// Lupa: al pasar el puntero, el icono de debajo crece hasta `magnification`
+// veces y sus vecinos menos, según la distancia; la cápsula se ajusta a ellos.
+// La ventana es del tamaño máximo (transparente y sin recibir clics fuera de la
+// cápsula) y reserva solo el espacio del Dock en reposo, así las ventanas no se
+// mueven al pasar el puntero.
 PanelWindow {
     id: dock
 
@@ -22,6 +28,73 @@ PanelWindow {
     readonly property int bottomPadding: 10 // incluye el punto de app abierta
     readonly property int spacing: 10
     property Item hoveredTile: null
+
+    // Lupa. magnification 1 la desactiva.
+    readonly property real magnification: Math.max(1, palette.dockMagnification)
+    readonly property real falloff: 2.4 * (iconSize + spacing) // alcance del efecto
+    property bool magnifying: false
+    // Posición del puntero en el Dock en reposo, desde el borde izquierdo de la fila.
+    property real cursorU: 0
+
+    readonly property var apps: model.apps
+    // Es el primer icono sin anclar (donde va el separador). La lista puede
+    // cambiar mientras los iconos aún usan el índice anterior: se comprueba.
+    function firstUnpinned(index) {
+        const app = apps[index]
+        const previous = apps[index - 1]
+        return index > 0 && !!app && !!previous && !app.pinned && previous.pinned
+    }
+    // Centro de un icono en el Dock en reposo, desde el borde izquierdo de la fila.
+    function restCenter(index) {
+        let x = iconSize / 2
+        for (let i = 1; i <= index; i++) {
+            x += iconSize + spacing
+            if (firstUnpinned(i))
+                x += 1 + spacing
+        }
+        return x
+    }
+    readonly property real restRowWidth: {
+        let width = apps.length * iconSize + Math.max(0, apps.length - 1) * spacing
+        for (let i = 1; i < apps.length; i++)
+            if (firstUnpinned(i))
+                width += 1 + spacing
+        return width
+    }
+    readonly property real restHeight: iconSize + topPadding + bottomPadding
+    // Aumento de un icono a esta distancia del puntero (coseno suave).
+    function zoomAt(distance) {
+        if (!magnifying || magnification <= 1)
+            return 1
+        const t = Math.min(1, Math.abs(distance) / falloff)
+        return 1 + (magnification - 1) * 0.5 * (1 + Math.cos(Math.PI * t))
+    }
+    // Sigue al puntero (x en la cápsula): busca el icono más cercano y pasa su
+    // posición dentro de él a coordenadas del Dock en reposo, así la lupa no
+    // depende de lo agrandados que estén los iconos (sin realimentación).
+    function trackCursor(x) {
+        const rowX = x - row.x
+        let best = -1
+        let bestDistance = Infinity
+        for (let i = 0; i < slots.count; i++) {
+            const slot = slots.itemAt(i)
+            if (!slot)
+                continue
+            const distance = Math.abs(rowX - (slot.x + slot.tileItem.x + slot.tileItem.width / 2))
+            if (distance < bestDistance) {
+                best = i
+                bestDistance = distance
+            }
+        }
+        if (best < 0)
+            return
+        const tile = slots.itemAt(best).tileItem
+        const center = slots.itemAt(best).x + tile.x + tile.width / 2
+        const fraction = Math.max(-0.6, Math.min(0.6, (rowX - center) / tile.width))
+        cursorU = restCenter(best) + fraction * (iconSize + spacing)
+        magnifying = true
+    }
+    readonly property real menuOffset: pill.height + gap + 6
     // Posición horizontal de un elemento del dock en la pantalla.
     function screenX(item) {
         return ((screen?.width ?? width) - width) / 2 + item.mapToItem(null, item.width / 2, 0).x
@@ -30,13 +103,25 @@ PanelWindow {
     anchors.bottom: true
     margins.bottom: gap
     exclusionMode: ExclusionMode.Normal
-    exclusiveZone: implicitHeight + gap
-    implicitWidth: row.implicitWidth + 2 * sidePadding
-    implicitHeight: iconSize + topPadding + bottomPadding
+    exclusiveZone: restHeight + gap
+    // Tamaño máximo: la cápsula crece hacia arriba y a los lados dentro de él.
+    implicitWidth: restRowWidth + 2 * sidePadding
+                   + (magnification - 1) * iconSize * (falloff / (iconSize + spacing) + 1)
+    implicitHeight: iconSize * magnification + topPadding + bottomPadding
+    // Solo la cápsula recibe el puntero; el resto de la ventana es transparente.
+    mask: Region { item: pill }
     color: "transparent"
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.namespace: "minimal-desktop-dock"
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+
+    // La cápsula de vidrio: pegada abajo y centrada, crece con los iconos.
+    Item {
+        id: pill
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        width: row.implicitWidth + 2 * dock.sidePadding
+        height: row.implicitHeight + dock.topPadding + dock.bottomPadding
 
     Rectangle {
         anchors.fill: parent
@@ -64,6 +149,14 @@ PanelWindow {
         }
     }
 
+    HoverHandler {
+        onPointChanged: dock.trackCursor(point.position.x)
+        onHoveredChanged: {
+            if (!hovered)
+                dock.magnifying = false
+        }
+    }
+
     Row {
         id: row
         x: dock.sidePadding
@@ -72,14 +165,17 @@ PanelWindow {
         spacing: dock.spacing
 
         Repeater {
+            id: slots
             model: dock.model.apps
 
             delegate: Row {
                 id: slot
                 required property int index
                 required property var modelData
-                readonly property bool firstUnpinned: !modelData.pinned && index > 0
-                                                       && dock.model.apps[index - 1].pinned
+                readonly property bool firstUnpinned: dock.firstUnpinned(index)
+                property alias tileItem: tile
+                // Los iconos se alinean por abajo mientras crecen.
+                y: row.height - height
                 spacing: dock.spacing
 
                 // Separador entre las ancladas y las abiertas sin anclar.
@@ -96,9 +192,12 @@ PanelWindow {
                     // Los iconos cuadrados (juegos de Steam, apps sin .desktop) se
                     // recortan con esquinas redondeadas para no verse descuadrados.
                     readonly property bool squareArt: /^steam_app_/.test(slot.modelData.key) || !slot.modelData.entry
-                    readonly property real radius: Math.round(dock.iconSize * 0.24)
-                    width: dock.iconSize
-                    height: dock.iconSize
+                    readonly property real radius: Math.round(width * 0.24)
+                    // Aumento por la lupa, con animación corta.
+                    property real zoom: dock.zoomAt(dock.restCenter(slot.index) - dock.cursorU)
+                    Behavior on zoom { NumberAnimation { duration: 90; easing.type: Easing.OutQuad } }
+                    width: dock.iconSize * zoom
+                    height: width
                     scale: press.pressed ? 0.92 : 1
                     Behavior on scale { NumberAnimation { duration: 90 } }
                     Accessible.role: Accessible.Button
@@ -117,8 +216,8 @@ PanelWindow {
                     Image {
                         id: art
                         anchors.centerIn: parent
-                        readonly property real side: tile.squareArt ? dock.iconSize * (dock.plates ? 1 : 0.9)
-                                                    : dock.iconSize * (dock.plates ? 0.74 : 1)
+                        readonly property real side: tile.squareArt ? tile.width * (dock.plates ? 1 : 0.9)
+                                                    : tile.width * (dock.plates ? 0.74 : 1)
                         width: side
                         height: side
                         sourceSize.width: dock.iconSize * 2
@@ -133,7 +232,7 @@ PanelWindow {
                     Rectangle {
                         id: roundMask
                         anchors.fill: art
-                        radius: tile.radius * art.side / dock.iconSize
+                        radius: tile.radius * art.side / tile.width
                         visible: false
                         layer.enabled: true
                     }
@@ -186,6 +285,7 @@ PanelWindow {
             }
         }
     }
+    }
 
     // Nombre de la app al pasar el puntero, sobre el Dock.
     BarTooltip {
@@ -194,7 +294,7 @@ PanelWindow {
         screen: dock.screen
         palette: dock.palette
         atBottom: true
-        edgeOffset: dock.implicitHeight + dock.gap + 6
+        edgeOffset: dock.menuOffset
         wanted: target !== null
         text: target?.Accessible.name ?? ""
         anchorX: target ? dock.screenX(target) : 0
