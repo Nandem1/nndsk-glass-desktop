@@ -49,10 +49,12 @@ loads() { # espera a que haya N cargas correctas
 }
 failures=0
 check() { if [ "$2" = 0 ]; then echo "ok   $1"; else echo "FALLA $1"; failures=$((failures + 1)); fi; }
+# La llamada IPC responde sin escribir nada (un error se imprime).
+silent() { output=$(quickshell --path "$shell" ipc call shell "$1" 2>&1); [ -z "$output" ]; }
 loads 1; check "el shell completo carga" $?
 if [ "$failures" = 0 ]; then
-    [ -z "$(quickshell --path "$shell" ipc call shell hold 2>&1)" ]; check "atiende hold" $?
-    [ -z "$(quickshell --path "$shell" ipc call shell reload 2>&1)" ]; check "atiende reload" $?
+    silent hold; check "atiende hold" $?
+    silent reload; check "atiende reload" $?
     loads 2; check "y recarga" $?
 fi
 quickshell --path "$shell" kill >/dev/null 2>&1

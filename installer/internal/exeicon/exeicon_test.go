@@ -19,10 +19,6 @@ type builder struct {
 
 func (b *builder) build() []byte {
 	// Disposición: directorios primero, luego entradas de datos, luego cargas.
-	type node struct {
-		offset uint32
-		bytes  []byte
-	}
 	put32 := func(buf []byte, at int, v uint32) { binary.LittleEndian.PutUint32(buf[at:], v) }
 	put16 := func(buf []byte, at int, v uint16) { binary.LittleEndian.PutUint16(buf[at:], v) }
 	dir := func(ids []uint32, targets []uint32, dirFlags []bool) []byte {

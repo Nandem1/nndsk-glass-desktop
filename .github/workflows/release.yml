@@ -15,7 +15,12 @@ permissions:
   contents: write
 
 jobs:
+  test:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
   package:
+    needs: test
     runs-on: ubuntu-latest
     container: archlinux:latest
     steps:

@@ -14,7 +14,7 @@ equipo en archivos, capturas o commits.
 ## Comprobar un cambio
 
 ```bash
-cd installer && gofmt -l . && go vet ./... && go test ./...
+cd installer && gofmt -l . && go vet ./... && staticcheck ./... && go test -race ./...
 tests/rehearse-install      # instalador: aplica, corta, restaura (necesita Hyprland)
 tests/shell-load            # carga el shell entero: detecta imports que faltan
 tests/outside-close; tests/calendar; tests/dock-lens; tests/dock-bounce

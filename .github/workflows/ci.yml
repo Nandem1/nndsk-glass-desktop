@@ -1,10 +1,12 @@
-# Pruebas del instalador en cada cambio, en un contenedor de Arch Linux.
+# Pruebas en cada cambio, en un contenedor de Arch Linux. release.yml las llama
+# antes de publicar.
 name: ci
 
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_call:
 
 permissions:
   contents: read
@@ -15,7 +17,7 @@ jobs:
     container: archlinux:latest
     steps:
       - name: Herramientas
-        run: pacman -Syu --noconfirm --needed git go chezmoi dbus dconf xorg-server-xvfb lua qt6-declarative quickshell
+        run: pacman -Syu --noconfirm --needed git go chezmoi dbus dconf xorg-server-xvfb lua qt6-declarative quickshell hyprland shellcheck staticcheck
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - name: Formato, vet y pruebas
         working-directory: installer
@@ -23,7 +25,10 @@ jobs:
           unformatted=$(gofmt -l .)
           if [ -n "$unformatted" ]; then echo "Sin gofmt: $unformatted"; exit 1; fi
           go vet ./...
-          go test ./...
+          staticcheck ./...
+          go test -race ./...
+      - name: Guiones de shell (shellcheck)
+        run: grep -rlE --exclude-dir=.git '^#!/(usr/)?bin/(env )?(ba)?sh' . | xargs shellcheck --severity=warning
       - name: Bandeja de X11 de punta a punta (Xvfb)
         working-directory: installer
         run: |
@@ -34,8 +39,16 @@ jobs:
         run: |
           tests/dock-lens
           tests/dock-bounce
+          tests/outside-close
           tests/calendar
           tests/shell-load
           tests/greeter-session
           tests/hyprglass-loader
           tests/pacman-hook
+      - name: Ensayo del instalador (nndsk y Hyprland no corren como root)
+        run: |
+          useradd -m tester
+          go build -C installer -buildvcs=false -o /tmp/nndsk ./cmd/nndsk
+          install -d -o tester -m 700 /run/tester
+          runuser -u tester -- env HOME=/home/tester XDG_RUNTIME_DIR=/run/tester \
+            NNDSK_REPO="$PWD" NNDSK_INSTALLER=/tmp/nndsk tests/rehearse-install

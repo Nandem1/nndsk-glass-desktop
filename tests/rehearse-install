@@ -92,7 +92,7 @@ grep -q '^-- hl.monitor' "$dest/.config/hypr/config/local.lua" || fail "local.lu
 [ "$(stat -c %a "$dest/.config/kitty/kitty.conf")" = 600 ] || fail "permisos de kitty.conf"
 grep -qx 'inode/directory=org.gnome.Nautilus.desktop' "$dest/.config/mimeapps.list" || fail "carpetas"
 grep -qx 'text/plain=org.gnome.TextEditor.desktop;' "$dest/.config/mimeapps.list" || fail "otras asociaciones"
-for module in minimal-windows.lua; do [ -f "$dest/.config/hypr/config/$module" ] || fail "$module"; done
+[ -f "$dest/.config/hypr/config/minimal-windows.lua" ] || fail minimal-windows.lua
 [ -f "$dest/.config/gtk-4.0/nndsk-nautilus.css" ] && [ -f "$dest/.config/kitty/nndsk-graphite.conf" ] || fail "archivos importados"
 [ "$(dconf_read /org/gnome/desktop/interface/icon-theme)" = "'Nndsk-Graphite'" ] || fail "dconf icon-theme"
 [ "$(dconf_read /org/gnome/nautilus/list-view/default-zoom-level)" = "'small'" ] || fail "dconf zoom"
