@@ -185,6 +185,42 @@ if PATH="$work/bin:$PATH" install --apply > /dev/null 2>&1; then fail "la aplica
 [ "$(dconf_read /org/gnome/desktop/interface/icon-theme)" = "'Papirus'" ] || fail "icon-theme previo no restaurado"
 ok "fallo parcial restaura archivos y valor previo de dconf"
 
+# Si la restauración tampoco sale bien, se dice y se indica el respaldo.
+printf '#!/bin/sh\ncase "$*" in *write*default-zoom-level*) rm -rf "%s"/nndsk-install/respaldo-*/files; exit 1;; esac\nexec %s "$@"\n' \
+    "$XDG_STATE_HOME" "$real_dconf" > "$work/bin/dconf"
+fresh
+if PATH="$work/bin:$PATH" install --apply > "$work/lost" 2>&1; then fail "la aplicación debía fallar"; fi
+! grep -q 'Se restauró el estado previo' "$work/lost" || fail "dice que restauró y no pudo"
+grep -q 'no se pudo restaurar todo' "$work/lost" && grep -q "respaldo-profile-" "$work/lost" || fail "no avisa de la restauración fallida"
+ok "una restauración fallida se informa"
+
+# Cortes: dconf espera al escribir mientras se cierra la terminal (HUP) o se mata el proceso (KILL).
+printf '#!/bin/sh\ncase "$*" in *write*) touch "%s/writing"; sleep 2;; esac\nexec %s "$@"\n' "$work" "$real_dconf" > "$work/bin/dconf"
+interrupted() { # señal, registro
+    fresh
+    rm -f "$work/writing"
+    before=$(tree_digest)
+    PATH="$work/bin:$PATH" "$NNDSK_INSTALLER" --destination "$dest" --apply > "$2" 2>&1 &
+    local pid=$!
+    for _ in $(seq 150); do [ ! -e "$work/writing" ] || break; sleep 0.2; done
+    [ -e "$work/writing" ] || fail "la aplicación no llegó a escribir"
+    kill "-$1" "$pid"
+    if wait "$pid" 2>/dev/null; then fail "el corte ($1) no interrumpió la aplicación"; fi
+    sleep 2.5   # el dconf que quedó suelto tras KILL
+}
+interrupted HUP "$work/hup"
+[ "$(tree_digest)" = "$before" ] || fail "cerrar la terminal dejó archivos a medias"
+ok "un corte con señal restaura el estado previo"
+
+interrupted KILL "$work/kill"
+[ "$(tree_digest)" != "$before" ] || fail "KILL debía dejar la aplicación a medias"
+echo '# mío, posterior' >> "$dest/.config/kitty/kitty.conf"
+cut=$(backup_from "$work/kill")
+install --restore "$cut" > /dev/null || fail "no restauró una aplicación cortada"
+[ "$(tree_digest)" = "$before" ] || fail "la restauración tras KILL no recuperó los archivos"
+grep -q 'mío, posterior' "$cut/reemplazados/.config/kitty/kitty.conf" || fail "no guardó lo que reemplazó"
+ok "una aplicación cortada de golpe se puede restaurar"
+
 fresh
 rm "$dest/.config/kitty/kitty.conf"
 ln -s /dev/null "$dest/.config/kitty/kitty.conf"

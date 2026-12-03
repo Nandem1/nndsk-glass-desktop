@@ -171,7 +171,8 @@ func WriteText(path, text string) error {
 		os.Remove(name)
 		return err
 	}
-	if err := file.Close(); err != nil {
+	// En disco antes del cambio de nombre: un apagón no deja un archivo vacío.
+	if err := errors.Join(file.Sync(), file.Close()); err != nil {
 		os.Remove(name)
 		return err
 	}

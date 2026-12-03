@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -180,6 +181,11 @@ func newModel(in *installer.Installer) *Model {
 
 func (m *Model) run() error {
 	_, err := tea.NewProgram(m).Run()
+	// Se salió con una etapa a medio escribir: se espera a que se deshaga.
+	running := m.current < len(m.steps) && m.steps[m.current].state == stepRunning
+	if outcome := m.in.Settle(); running {
+		m.reportInterrupted(outcome)
+	}
 	m.releaseSudo()
 	if err != nil {
 		return err
@@ -251,7 +257,7 @@ func findBackups(in *installer.Installer) []backup {
 	var found []backup
 	for _, path := range entries {
 		manifest, err := installer.ReadManifestFile(path)
-		if err != nil || manifest.Applied == nil || manifest.Destination != in.Destination {
+		if err != nil || manifest.RolledBack || manifest.Destination != in.Destination {
 			continue
 		}
 		info, err := os.Stat(filepath.Join(path, "manifest.json"))
@@ -261,7 +267,11 @@ func findBackups(in *installer.Installer) []backup {
 		found = append(found, backup{path: path, manifest: manifest, when: info.ModTime()})
 	}
 	sort.Slice(found, func(i, j int) bool { return found[i].when.After(found[j].when) })
-	return found
+	// De las aplicaciones cortadas solo sirve la última: si se aplicó algo
+	// después, volver a ella mezclaría dos estados (queda para --restore).
+	return slices.DeleteFunc(found, func(item backup) bool {
+		return item.manifest.Interrupted() && item.path != found[0].path
+	})
 }
 
 // Actualización

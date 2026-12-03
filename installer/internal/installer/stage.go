@@ -40,6 +40,8 @@ type Installer struct {
 	Command     string    // cómo se invoca, para los mensajes de vuelta atrás
 	Progress    *Progress // progreso de los pasos largos, para la interfaz (puede ser nil)
 	Out, Err    io.Writer // salida normal y de errores
+
+	transaction transaction // la escritura en curso
 }
 
 func (in *Installer) live() bool { return in.Destination == in.Home }
@@ -216,6 +218,7 @@ type Manifest struct {
 	CreatedDirs []string                 `json:"created_dirs"`
 	Settings    map[string]SettingChange `json:"settings"`
 	Applied     *map[string]*Snapshot    `json:"applied,omitempty"`
+	RolledBack  bool                     `json:"rolled_back,omitempty"` // falló y se deshizo
 }
 
 func (m *Manifest) write(path string) error {
@@ -223,7 +226,7 @@ func (m *Manifest) write(path string) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(path, append(data, '\n'), 0o644)
+	return WriteText(path, string(data)+"\n")
 }
 
 func ReadManifestFile(backup string) (*Manifest, error) {
@@ -378,7 +381,7 @@ func (in *Installer) VerifyHyprland(stage *Stage) error {
 
 // ApplyStage aplica una etapa con respaldo; ante cualquier fallo, restaura.
 // Devuelve la ruta del respaldo ("" si no había nada que aplicar).
-func (in *Installer) ApplyStage(stage *Stage) (string, error) {
+func (in *Installer) ApplyStage(stage *Stage) (_ string, failure error) {
 	if stage.Empty() {
 		fmt.Fprintln(in.Out, "El destino ya coincide con esta etapa del perfil.")
 		return "", nil
@@ -475,6 +478,11 @@ func (in *Installer) ApplyStage(stage *Stage) (string, error) {
 	}
 	fmt.Fprintf(in.Out, "Respaldo: %s\n", backup)
 
+	ctx, end, err := in.transaction.begin()
+	if err != nil {
+		return "", err
+	}
+	defer func() { end(failure) }()
 	held := in.holdQuickshell(paths)
 	apply := func() error {
 		// Primero los archivos que cargan las entradas editadas, después las entradas.
@@ -484,11 +492,17 @@ func (in *Installer) ApplyStage(stage *Stage) (string, error) {
 			}
 		}
 		for _, link := range stage.Links {
+			if ctx.Err() != nil {
+				return ErrInterrupted
+			}
 			if err := WriteLink(filepath.Join(in.Destination, link.Path), link.Target); err != nil {
 				return err
 			}
 		}
 		for _, change := range stage.Texts {
+			if ctx.Err() != nil {
+				return ErrInterrupted
+			}
 			if change.Remove {
 				if err := os.Remove(filepath.Join(in.Destination, change.Path)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 					return err
@@ -500,6 +514,9 @@ func (in *Installer) ApplyStage(stage *Stage) (string, error) {
 			}
 		}
 		for _, change := range stage.Preferences {
+			if ctx.Err() != nil {
+				return ErrInterrupted
+			}
 			if err := stage.settings.Write(change.Key, change.After); err != nil {
 				return err
 			}
@@ -512,6 +529,10 @@ func (in *Installer) ApplyStage(stage *Stage) (string, error) {
 			}
 			applied[path] = snapshot
 		}
+		if ctx.Err() != nil {
+			return ErrInterrupted
+		}
+		// Desde aquí la etapa está confirmada: un corte ya no la deshace.
 		manifest.Applied = &applied
 		if err := manifest.write(manifestPath); err != nil {
 			return err
@@ -524,13 +545,11 @@ func (in *Installer) ApplyStage(stage *Stage) (string, error) {
 		return nil
 	}
 	if err := apply(); err != nil {
-		in.restoreFiles(backup, original, createdDirs)
-		stage.settings.Restore(stage.Preferences)
+		undone := in.rollback(backup, manifest, stage.settings, stage.Preferences)
 		if held {
 			in.shellIPC("reload")
 		}
-		fmt.Fprintln(in.Err, "Se restauró el estado previo tras interrumpirse la aplicación.")
-		return "", err
+		return "", errors.Join(err, undone)
 	}
 	if stage.Name == "profile" {
 		fmt.Fprintln(in.Out, "Archivos y preferencias del perfil aplicados.")
@@ -542,7 +561,9 @@ func (in *Installer) ApplyStage(stage *Stage) (string, error) {
 }
 
 // Restore recupera el estado de un respaldo; se niega si hubo cambios después.
-func (in *Installer) Restore(backup string, manifest *Manifest) error {
+// Si la aplicación se cortó de golpe no hay con qué comparar los archivos: se
+// restauran igual y lo que reemplaza queda en el respaldo.
+func (in *Installer) Restore(backup string, manifest *Manifest) (failure error) {
 	original := manifest.Original
 	// Si este respaldo es de antes de que existieran las unidades del perfil,
 	// restaurarlo las borraría y dejaría rotos los enlaces de la sesión activa.
@@ -555,14 +576,18 @@ func (in *Installer) Restore(backup string, manifest *Manifest) error {
 			}
 		}
 	}
-	if manifest.Applied == nil || len(*manifest.Applied) != len(original) {
-		return errors.New("El respaldo corresponde a una aplicación sin confirmar.")
+	if manifest.RolledBack {
+		return errors.New("Esa aplicación falló y ya se deshizo: no hay nada que restaurar.")
 	}
-	applied := *manifest.Applied
+	interrupted := manifest.Interrupted()
+	var applied map[string]*Snapshot
+	if !interrupted {
+		applied = *manifest.Applied
+	}
 	names := make([]string, 0, len(original))
 	for name := range original {
-		if _, ok := applied[name]; !ok {
-			return errors.New("El respaldo corresponde a una aplicación sin confirmar.")
+		if _, ok := applied[name]; !ok && !interrupted {
+			return fmt.Errorf("El respaldo está incompleto: %s", name)
 		}
 		names = append(names, name)
 	}
@@ -576,7 +601,7 @@ func (in *Installer) Restore(backup string, manifest *Manifest) error {
 		if err != nil {
 			return err
 		}
-		if !current.Equal(applied[name]) && !current.Equal(original[name]) {
+		if !interrupted && !current.Equal(applied[name]) && !current.Equal(original[name]) {
 			changed = append(changed, name)
 		}
 	}
@@ -594,8 +619,20 @@ func (in *Installer) Restore(backup string, manifest *Manifest) error {
 	if len(changed) > 0 {
 		return fmt.Errorf("Hay cambios posteriores en: %s", strings.Join(changed, ", "))
 	}
+	// Una restauración no se deja a medias: salir espera a que termine.
+	_, end, err := in.transaction.begin()
+	if err != nil {
+		return err
+	}
+	defer func() { end(failure) }()
+	if interrupted {
+		if err := in.keepReplaced(backup, original); err != nil {
+			return err
+		}
+		fmt.Fprintln(in.Out, "La aplicación se había cortado. Lo que se reemplaza queda en "+filepath.Join(backup, "reemplazados"))
+	}
 	held := in.holdQuickshell(names)
-	err := in.restoreFiles(backup, original, manifest.CreatedDirs)
+	err = in.restoreFiles(backup, original, manifest.CreatedDirs)
 	if held {
 		in.shellIPC("reload")
 	}

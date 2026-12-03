@@ -85,6 +85,13 @@ el orden inverso. Si `--restore` se niega porque cambiaste esos archivos despué
 el mensaje dice cuál: compáralo con `diff -u` contra la copia en `files/` del
 respaldo antes de decidir.
 
+Si la aplicación falla, o se corta con Ctrl+C o al cerrar la terminal, `nndsk`
+deshace ese paso solo. Si no puede deshacerlo todo, lo dice («no se pudo restaurar
+todo») y muestra la ruta del respaldo. Tras un apagón o un `kill -9` quedan cambios
+a medias: vuelve a ejecutar `nndsk` para completarlos, o restaura ese respaldo con
+`--restore`. En ese caso no puede saber qué cambiaste tú después, así que guarda lo
+que reemplaza en `reemplazados/`, dentro del respaldo.
+
 ## Registros
 
 Cada ejecución de la interfaz deja un registro completo en

@@ -4,6 +4,7 @@ package tui
 // resumen final.
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -114,6 +115,9 @@ func (m *Model) finishStep(msg stepDoneMsg) (tea.Model, tea.Cmd) {
 		if current.label == "perfil" || current.label == "sesión" {
 			note = "Lo aplicado en este paso se restauró: nada quedó a medias."
 		}
+		if errors.Is(msg.err, installer.ErrNotRestored) {
+			note = "Quedaron cambios a medias. Vuelve a ejecutar nndsk para completarlos, o restaura el respaldo indicado."
+		}
 		lines := []string{warnStyle.Render(current.name + " no se completó")}
 		for _, line := range wrap(msg.err.Error(), m.contentWidth()) {
 			lines = append(lines, mutedStyle.Render(line))
@@ -149,6 +153,16 @@ func (m *Model) finishStep(msg stepDoneMsg) (tea.Model, tea.Cmd) {
 	// En orden: la línea del paso terminado antes que el siguiente, que puede
 	// ceder la terminal (sudo) y dejarla sin imprimir.
 	return m, tea.Sequence(tea.Println(done), m.steps[m.current].run(m))
+}
+
+// reportInterrupted dice cómo quedó la etapa que se estaba escribiendo al salir.
+func (m *Model) reportInterrupted(outcome error) {
+	switch {
+	case errors.Is(outcome, installer.ErrNotRestored):
+		fmt.Println(indentation + outcome.Error())
+	case errors.Is(outcome, installer.ErrInterrupted):
+		fmt.Println(indentation + "Se restauró el estado previo de ese paso.")
+	}
 }
 
 // stepLine es la línea fija que deja un paso al terminar.
