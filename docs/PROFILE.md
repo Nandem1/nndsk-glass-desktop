@@ -28,13 +28,13 @@ La fuente de colores y medidas es [`chezmoi/.chezmoidata.toml`](../chezmoi/.chez
 - El fondo inicial es `~/Pictures/Wallpapers/wallpaper.jpg`, de una colección libre e incluido en el perfil (`create_wallpaper.jpg`). chezmoi lo crea solo si falta, así que un fondo propio con ese nombre no se pisa. Hyprpaper lo usa en todas las salidas hasta que el selector (Super+Shift+W) elija otro. El login lo copia si `hyprpaper.conf` no indica otro.
 - Hyprlock muestra reloj y contraseña sobre graphite opaco desde el inicio. En la prueba anidada recibió la confirmación de bloqueo para dos salidas. La copia temporal del ejecutable carecía del archivo PAM que instala el paquete. Quedan pendientes el desbloqueo con autenticación y el acceso desde TTY.
 - Hypridle solicita el bloqueo a logind antes de suspender y usa el modo que espera a que Wayland confirme el bloqueo. Se añadió un bloqueo tras diez minutos de inactividad como valor inicial. La prueba leyó el archivo sin errores y validó la selección de ese modo en un bus privado. Queda pendiente comprobar la suspensión y reanudación con logind real.
-- En la migración, usar una sola instancia de las unidades de usuario `hypridle.service` y `hyprpaper.service` suministradas por los paquetes, ligadas a `graphical-session.target`. Adaptar Super+L a `loginctl lock-session` cuando hypridle esté activo y probado. El cambio de arranque se hará junto con la retirada del shell Noctalia. El greeter se mantiene.
+- `hypridle.service` y `hyprpaper.service` son las unidades de usuario de los paquetes, ligadas a `graphical-session.target`. Super+L usa `loginctl lock-session`.
 
 ## Atajos al migrar
 
 `config/minimal-shell-binds.lua` se carga después de los atajos generales (`minimal-keys`). Super+Espacio abre Spotlight, Super+L solicita el bloqueo a logind y Super+Tab pasa a la ventana siguiente. Las teclas de volumen y silencio usan WirePlumber. Las multimedia usan Playerctl y requieren que la aplicación exponga MPRIS.
 
-Se verificó que el módulo reemplaza los atajos sin duplicarlos. En un PipeWire privado, la salida de prueba subió del 30 al 35 %, volvió al 30 % y se silenció. Quedan por comprobar las teclas físicas, el micrófono y un reproductor con MPRIS. Los atajos de Noctalia para ajustes, centro de control, emoji, sesión, fondos, portapapeles y notificaciones se retiran al migrar hasta que exista un equivalente. Las teclas de brillo quedan pendientes de un dispositivo y método compatibles.
+Se verificó que el módulo reemplaza los atajos sin duplicarlos. En un PipeWire privado, la salida de prueba subió del 30 al 35 %, volvió al 30 % y se silenció. Quedan por comprobar las teclas físicas, el micrófono y un reproductor con MPRIS. Las teclas de brillo quedan pendientes de un dispositivo y método compatibles.
 
 ## Aplicaciones abiertas desde el lanzador
 
@@ -209,7 +209,7 @@ El instalador trabaja en dos etapas separadas, cada una con vista previa, respal
 ```bash
 ./nndsk --apply                 # archivos, entradas y preferencias
 ./nndsk --preview-session       # diff del cambio de sesión
-./nndsk --activate              # reemplaza el arranque de Noctalia en la próxima sesión
+./nndsk --activate              # habilita las unidades del perfil para la próxima sesión
 ./nndsk --restore /ruta/al/respaldo
 ```
 
