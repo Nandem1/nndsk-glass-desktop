@@ -109,7 +109,7 @@ las vías de arriba.
 - `~/.config/hypr/hypridle.conf` y `hyprlock.conf`
 - `~/.config/quickshell/minimal-desktop/`
 - `~/.config/kitty/nndsk-graphite.conf`, `~/.config/gtk-*/nndsk-*.css`
-- `~/.config/systemd/user/minimal-desktop-quickshell.service` y `nndsk-clipboard.service`
+- `~/.config/systemd/user/minimal-desktop-quickshell.service`, `nndsk-clipboard.service` y `nndsk-tray.service`
 - `~/.local/bin/nndsk-screenshot`
 - el tema de iconos `~/.local/share/icons/Nndsk-Graphite`
 

@@ -11,7 +11,9 @@ description: Cómo probar el escritorio en un Hyprland anidado sin dañar la ses
    systemd del usuario y el shell real deja de funcionar. Compara antes y después:
    `systemctl --user show-environment | grep HYPRLAND_INSTANCE_SIGNATURE`.
 3. `HOME` y `XDG_*` propios en un directorio temporal, y el shell dentro de
-   `dbus-run-session`. `scripts/measure-shell` es el ejemplo completo.
+   `dbus-run-session`. `scripts/measure-shell` es el ejemplo completo. Al probar el shell, también
+   `XDG_RUNTIME_DIR` propio (con `WAYLAND_DISPLAY` como ruta absoluta y un enlace a `hypr`) y un
+   D-Bus sin servicios: si no, arrancan portales y gvfs sobre los de la sesión real.
 4. Arranca con `start-hyprland -- --config …`, 1920x1080, escala 1, `no_initial_focus = true`
    y un `timeout`.
 5. Las notificaciones aisladas necesitan `NNDSK_NOTIFICATIONS=1`.
