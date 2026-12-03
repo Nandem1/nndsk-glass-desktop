@@ -22,6 +22,8 @@ func TestSignalsDuringSettleDoNotKill(t *testing.T) {
 		}
 		go func() {
 			<-ctx.Done()
+			// Que Settle termine de cancelar: antes, las señales aún se capturan.
+			time.Sleep(50 * time.Millisecond)
 			fmt.Println("deshaciendo")
 			time.Sleep(500 * time.Millisecond)
 			fmt.Println("deshecho")
