@@ -336,23 +336,7 @@ func GreeterSync(repo, name string, setup bool, out io.Writer) error {
 		return nil
 	}
 
-	// greetd: guarda la configuración previa una vez y activa la del perfil.
-	config := "/etc/greetd/config.toml"
-	if _, err := os.Stat(config + ".antes-de-nndsk"); errors.Is(err, fs.ErrNotExist) {
-		if data, err := os.ReadFile(config); err == nil {
-			if err := writeAtomic(config+".antes-de-nndsk", data, 0o644); err != nil {
-				return err
-			}
-		}
-	}
-	wanted, err := os.ReadFile(filepath.Join(repo, "system/etc/greetd/config.toml"))
-	if err != nil {
-		return err
-	}
-	if err := os.MkdirAll(filepath.Dir(config), 0o755); err != nil {
-		return err
-	}
-	if err := writeAtomic(config, wanted, 0o644); err != nil {
+	if err := activateGreetd("/etc/greetd/config.toml", filepath.Join(repo, "system/etc/greetd/config.toml")); err != nil {
 		return err
 	}
 	if output, err := exec.Command("systemctl", "enable", "greetd.service").CombinedOutput(); err != nil {
@@ -378,6 +362,27 @@ func GreeterSync(repo, name string, setup bool, out io.Writer) error {
 		}
 	}
 	return nil
+}
+
+// activateGreetd guarda una vez la configuración previa de greetd y pone la del perfil.
+func activateGreetd(config, profile string) error {
+	if _, err := os.Stat(config + ".antes-de-nndsk"); errors.Is(err, fs.ErrNotExist) {
+		data, err := os.ReadFile(config)
+		if err == nil {
+			err = writeAtomic(config+".antes-de-nndsk", data, 0o644)
+		}
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("no se pudo guardar la configuración previa de greetd: %w", err)
+		}
+	}
+	wanted, err := os.ReadFile(profile)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(config), 0o755); err != nil {
+		return err
+	}
+	return writeAtomic(config, wanted, 0o644)
 }
 
 // credentialFor da el UID, el GID y los grupos de una cuenta.
@@ -444,22 +449,30 @@ func (in *Installer) SetupLogin() error {
 	return nil
 }
 
+// restoreLoginScript recibe el repositorio, la unidad y la raíz del sistema
+// (vacía, salvo en las pruebas).
+const restoreLoginScript = `set -eu
+config="$3/etc/greetd/config.toml"
+if [ -e "$config.antes-de-nndsk" ]; then
+  # Se mueve: el próximo --setup-login guardará la que haya entonces.
+  mv -f "$config.antes-de-nndsk" "$config"
+elif [ -e "$config" ] && ! grep -q /var/lib/nndsk-greeter/ "$config"; then
+  : # Ya no es la del perfil: no se toca.
+elif [ -x "$3/usr/bin/noctalia-greeter-session" ]; then
+  install -m644 "$1/system/etc/greetd/config-noctalia.toml" "$config"
+else
+  # El login de texto que trae greetd.
+  printf '[terminal]\nvt = 1\n\n[default_session]\ncommand = "agreety --cmd /bin/sh"\nuser = "greeter"\n' > "$config"
+fi
+systemctl disable --now "$2.path" 2>/dev/null || true
+rm -f "$3/etc/systemd/system/$2.path" "$3/etc/systemd/system/$2.service"
+systemctl daemon-reload`
+
 // RestoreLogin vuelve al login anterior de greetd (el respaldo, Noctalia Greeter
 // o el agreety de greetd, en ese orden) y retira
 // el vigilante.
 func (in *Installer) RestoreLogin() error {
-	command := exec.Command("sudo", "sh", "-c", `set -eu
-if [ -e /etc/greetd/config.toml.antes-de-nndsk ]; then
-  install -m644 /etc/greetd/config.toml.antes-de-nndsk /etc/greetd/config.toml
-elif [ -x /usr/bin/noctalia-greeter-session ]; then
-  install -m644 "$1/system/etc/greetd/config-noctalia.toml" /etc/greetd/config.toml
-else
-  # El login de texto que trae greetd.
-  printf '[terminal]\nvt = 1\n\n[default_session]\ncommand = "agreety --cmd /bin/sh"\nuser = "greeter"\n' > /etc/greetd/config.toml
-fi
-systemctl disable --now "$2.path" 2>/dev/null || true
-rm -f "/etc/systemd/system/$2.path" "/etc/systemd/system/$2.service"
-systemctl daemon-reload`, "nndsk-login", in.Repo, SyncUnit)
+	command := exec.Command("sudo", "sh", "-c", restoreLoginScript, "nndsk-login", in.Repo, SyncUnit, "")
 	command.Stdin, command.Stdout, command.Stderr = os.Stdin, in.Out, in.Err
 	if err := command.Run(); err != nil {
 		return fmt.Errorf("no se pudo restaurar el login: %w", err)

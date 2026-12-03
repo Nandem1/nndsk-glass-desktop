@@ -4,6 +4,7 @@ import (
 	"archive/tar"
 	"bytes"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -155,5 +156,54 @@ func TestGreeterShellIsNeverMissing(t *testing.T) {
 	}
 	if left, _ := filepath.Glob(filepath.Join(dir, ".shell-*")); len(left) > 0 {
 		t.Errorf("quedaron restos: %v", left)
+	}
+}
+
+// Cada --restore-login devuelve la configuración de greetd que había antes del
+// último --setup-login, y repetirlo no la pisa.
+func TestRestoreLoginReturnsTheLatestConfig(t *testing.T) {
+	repo, _ := filepath.Abs("../../..")
+	root, bin := t.TempDir(), t.TempDir()
+	config := filepath.Join(root, "etc/greetd/config.toml")
+	profile := filepath.Join(repo, "system/etc/greetd/config.toml")
+	os.MkdirAll(filepath.Dir(config), 0o755)
+	os.WriteFile(filepath.Join(bin, "systemctl"), []byte("#!/bin/sh\n"), 0o755)
+	t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
+	restore := func() {
+		t.Helper()
+		if output, err := exec.Command("sh", "-c", restoreLoginScript, "nndsk-login", repo, SyncUnit, root).CombinedOutput(); err != nil {
+			t.Fatalf("%v: %s", err, output)
+		}
+	}
+	for _, own := range []string{"# primera\n", "# segunda\n"} {
+		os.WriteFile(config, []byte(own), 0o644)
+		for range 2 { // repetir --setup-login no pierde la previa
+			if err := activateGreetd(config, profile); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for range 2 {
+			restore()
+			if got, _ := os.ReadFile(config); string(got) != own {
+				t.Fatalf("config.toml = %q, se esperaba %q", got, own)
+			}
+		}
+	}
+
+	// Sin respaldo y con la del perfil puesta: el login de texto de greetd.
+	os.Remove(config)
+	if err := activateGreetd(config, profile); err != nil {
+		t.Fatal(err)
+	}
+	restore()
+	if got, _ := os.ReadFile(config); !strings.Contains(string(got), "agreety") {
+		t.Errorf("no volvió al login de texto: %q", got)
+	}
+
+	// Si la previa no se puede leer, no se reemplaza.
+	os.Remove(config)
+	os.Mkdir(config, 0o755)
+	if err := activateGreetd(config, profile); err == nil || !strings.Contains(err.Error(), "previa") {
+		t.Errorf("siguió sin poder guardar la configuración previa: %v", err)
 	}
 }
