@@ -50,5 +50,6 @@ package() {
   install -Dm644 "$srcdir/nndsk/packaging/nndsk-doctor.hook" "$pkgdir/usr/share/libalpm/hooks/nndsk-doctor.hook"
   install -Dm755 "$srcdir/nndsk/packaging/nndsk-pacman-hook" "$pkgdir/usr/share/nndsk/pacman-hook"
   install -Dm644 "$srcdir/nndsk/docs/"*.md -t "$pkgdir/usr/share/doc/nndsk/"
+  install -Dm644 "$srcdir/nndsk/docs/historia/"*.md -t "$pkgdir/usr/share/doc/nndsk/historia/"
   install -Dm644 "$srcdir/nndsk/LICENSE" "$srcdir/nndsk/THIRD_PARTY_LICENSES.md" -t "$pkgdir/usr/share/licenses/nndsk/"
 }
