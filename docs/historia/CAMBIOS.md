@@ -135,7 +135,7 @@ Probado en Hyprland anidado con una página blanca con texto detrás: centro (do
 - `minimal-glass.lua` tiene la única lista de capas de vidrio, para el desenfoque Kawase y para HyprGlass. Reemplaza tres módulos, que el instalador retira.
 - Sin cambio visual: las llamadas a Hyprland y las imágenes de los paneles renderizados sin pantalla coinciden con las de v1.37.
 
-## Mantenimiento tras la auditoría (posterior a la v1.39)
+## Mantenimiento tras la auditoría (v1.40)
 
 - **Instalador.** Al salir de la interfaz, las señales se siguen capturando mientras se deshace la etapa. Antes un tercer Ctrl+C o cerrar la terminal la dejaba a medias.
 - **Login.** El shell se intercambia de forma atómica (`RENAME_EXCHANGE`). `--setup-login` guarda siempre la configuración de greetd que no sea la del perfil, y `--restore-login` la devuelve, se puede repetir y no toca una configuración ajena. Una imagen de más de 32 MiB se omite con un aviso en vez de impedir la sincronización. Los archivos se escriben a disco antes de renombrarlos.
