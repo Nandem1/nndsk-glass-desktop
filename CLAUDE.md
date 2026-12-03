@@ -34,8 +34,24 @@ tests/greeter-session; tests/hyprglass-loader; tests/pacman-hook
   clases base, ni opciones para casos que no existen.
 - **Sin sudo interactivo en las pruebas:** un aviso abandonado cuenta como intento fallido en
   `faillock`. Usa `sudo -n`.
+- **Mira cada captura antes de añadirla.** No puede mostrar usuario, equipo ni IP: una ya se coló.
 - Textos de la interfaz, documentación y comentarios de Go en español; comentarios de
   Lua en inglés.
+
+## Arquitectura viva
+
+El código y el comportamiento comprobado son la verdad; `docs/` es el mapa mental. Antes de un
+trabajo no trivial lee solo lo que toca: `docs/PROFILE.md` es la entrada, y `SECURITY.md` para
+todo lo que corre como root.
+
+- Si cambian límites, contratos, login o permisos, integraciones, unidades, reglas o
+  publicación, usa la skill `living-architecture` en modo MAINTAIN y actualiza en el mismo
+  cambio solo los documentos afectados. Lo estético y las refactorizaciones sin efecto no
+  necesitan documentos.
+- `docs/historia/` es registro: se añade a `CAMBIOS.md`, no se reescribe.
+- Un cambio no trivial termina con un «Architecture Impact» breve. Si es complejo o
+  arriesgado, pide antes de publicar un REVIEW independiente de la skill.
+- No des por probado ni publicado lo que no comprobaste.
 
 Antes de tocar QML o Lua, lee la skill `cambiar-shell`. Antes de abrir un Hyprland
 anidado, `prueba-anidada`. Antes de etiquetar una versión, `publicar`.

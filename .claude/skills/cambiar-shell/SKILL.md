@@ -24,6 +24,8 @@ description: Reglas y errores ya cometidos al cambiar el shell (QML de Quickshel
   difuminar con el degradado, HyprGlass en modo `alpha`.
 - **Cargar HyprGlass:** no condiciones `hl.plugin.load` a `hl.plugin.hyprglass`; recursión
   hasta la caída de Hyprland.
+- **Avisos que no expiraban:** un `Repeater` con un array recalculado recrea todos los
+  delegados en cada cambio. Si tienen temporizadores o animaciones, usa `ScriptModel`.
 - **qmllint** no conoce los tipos `Hyprland*` con el Quickshell de Arch. Se excluyen solo del
   análisis estático.
 
