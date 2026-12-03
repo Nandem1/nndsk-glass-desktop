@@ -15,8 +15,9 @@ description: Cómo probar el escritorio en un Hyprland anidado sin dañar la ses
 4. Arranca con `start-hyprland -- --config …`, 1920x1080, escala 1, `no_initial_focus = true`
    y un `timeout`.
 5. Las notificaciones aisladas necesitan `NNDSK_NOTIFICATIONS=1`.
-6. Captura con `grim` dentro de la sesión anidada y recorta con `ffmpeg`.
-7. Cierra solo los PID que abriste; nunca `pkill` por nombre.
+6. El login se prueba contra `tests/fake-greetd`, nunca contra el greetd real.
+7. Captura con `grim` dentro de la sesión anidada y recorta con `ffmpeg`.
+8. Cierra solo los PID que abriste; nunca `pkill` por nombre.
 
 ## Trampas de las pruebas
 - Un proceso en segundo plano de un shell no interactivo ignora SIGINT. Para probar cortes, usa
