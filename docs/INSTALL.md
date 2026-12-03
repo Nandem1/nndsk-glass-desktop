@@ -48,7 +48,7 @@ Login propio del perfil, con greetd y el mismo diseño que el bloqueo. Va **desp
 ./nndsk --setup-login     # pide sudo; deja /var/lib/nndsk-greeter y /etc/greetd/config.toml
 ```
 
-greetd lee su configuración solo al arrancar: el login nuevo aparece tras reiniciar el equipo, no al cerrar sesión. Guarda la configuración previa de greetd en `/etc/greetd/config.toml.antes-de-nndsk`. `./nndsk --restore-login` vuelve a ella o, si no existe, a Noctalia Greeter. Con el paquete nndsk instalado, el login se mantiene al día solo: `nndsk-greeter-sync.path` vigila `hyprpaper.conf`, `~/.face`, `local.lua` y el shell generado, y `nndsk-greeter-sync.service` copia los cambios a los pocos segundos. Sin el paquete (ejecutando `./nndsk` desde el repositorio), repetir `--setup-login` tras cambiar el fondo o el tema. `./nndsk --preview` y `nndsk doctor` avisan si el login no está instalado.
+greetd lee su configuración solo al arrancar: el login nuevo aparece tras reiniciar el equipo, no al cerrar sesión. Guarda la configuración previa de greetd en `/etc/greetd/config.toml.antes-de-nndsk`. `./nndsk --restore-login` vuelve a ella o, si no existe, a Noctalia Greeter o al login de texto de greetd. Si greetd ya no usa el login del perfil, no toca su configuración. Con el paquete nndsk instalado, el login se mantiene al día solo: `nndsk-greeter-sync.path` vigila `hyprpaper.conf`, `~/.face`, `local.lua` y el shell generado, y `nndsk-greeter-sync.service` copia los cambios a los pocos segundos. Sin el paquete (ejecutando `./nndsk` desde el repositorio), repetir `--setup-login` tras cambiar el fondo o el tema. `./nndsk --preview` y `nndsk doctor` avisan si el login no está instalado.
 
 ## 4. Quickshell y HyprGlass
 
