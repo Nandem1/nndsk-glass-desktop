@@ -1,0 +1,60 @@
+#!/bin/bash
+# Carga el shell.qml completo en un Quickshell sin pantalla, aislado de la sesión
+# (HOME, XDG_RUNTIME_DIR y D-Bus propios), y le pide por IPC lo mismo que el
+# instalador: pausar la vigilancia y recargar. Solo se cambia la base PanelWindow,
+# que sin compositor no existe. Antes, qmllint busca tipos sin importar.
+set -u
+repo=$(cd "$(dirname "$0")/.." && pwd)
+for tool in quickshell chezmoi dbus-run-session; do
+    command -v "$tool" >/dev/null || { echo "shell-load: falta $tool"; exit 2; }
+done
+work=$(mktemp -d /tmp/qsl.XXXX)   # corto: un socket admite 108 bytes de ruta
+trap 'rm -rf "$work"' EXIT
+mkdir "$work/home"
+chezmoi --source "$repo/chezmoi" --destination "$work/home" apply --force --include=files,dirs,symlinks >/dev/null || exit 1
+shell=$work/home/.config/quickshell/minimal-desktop
+
+missing=$(cd "$shell" && /usr/lib/qt6/bin/qmllint -I /usr/lib/qt6/qml ./*.qml 2>&1 | grep "was not found")
+[ -z "$missing" ] || { echo "FALLA tipos sin importar:"; echo "$missing"; exit 1; }
+echo "ok   todos los tipos están importados"
+
+sed -i -E -e 's/\bPanelWindow( *\{)/StubPanel\1/' -e '/^ *WlrLayershell\.[a-zA-Z]+:/d' "$shell"/*.qml
+cat > "$shell/StubPanel.qml" <<'QML'
+import QtQuick
+import Quickshell
+FloatingWindow {
+    component Edges: QtObject { property var top; property var bottom; property var left; property var right }
+    property Edges anchors: Edges {}
+    property Edges margins: Edges {}
+    property int exclusionMode
+    property int exclusiveZone
+    property bool aboveWindows
+    property bool focusable
+}
+QML
+unset WAYLAND_DISPLAY DISPLAY HYPRLAND_INSTANCE_SIGNATURE
+export HOME=$work/home XDG_RUNTIME_DIR=$work XDG_CACHE_HOME=$work/cache XDG_STATE_HOME=$work/state \
+    XDG_CONFIG_HOME=$work/home/.config QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QS_NO_RELOAD_POPUP=1
+timeout 30 dbus-run-session -- quickshell -p "$shell" > "$work/log" 2>&1 &
+runner=$!
+loads() { # espera a que haya N cargas correctas
+    for _ in $(seq 40); do
+        [ "$(grep -c "Configuration Loaded" "$work/log")" -ge "$1" ] && return 0
+        grep -q "Failed to load" "$work/log" && return 1
+        sleep 0.25
+    done
+    return 1
+}
+failures=0
+check() { if [ "$2" = 0 ]; then echo "ok   $1"; else echo "FALLA $1"; failures=$((failures + 1)); fi; }
+loads 1; check "el shell completo carga" $?
+if [ "$failures" = 0 ]; then
+    [ -z "$(quickshell --path "$shell" ipc call shell hold 2>&1)" ]; check "atiende hold" $?
+    [ -z "$(quickshell --path "$shell" ipc call shell reload 2>&1)" ]; check "atiende reload" $?
+    loads 2; check "y recarga" $?
+fi
+quickshell --path "$shell" kill >/dev/null 2>&1
+wait "$runner" 2>/dev/null
+if [ "$failures" = 0 ]; then echo "shell-load: todo correcto"; else
+    sed 's/\x1b\[[0-9;]*m//g' "$work/log" | grep -E "ERROR|caused" | head; echo "shell-load: fallos"; exit 1
+fi

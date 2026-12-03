@@ -349,3 +349,5 @@ Cambios:
 - **Bloqueo de pantalla.** `hypridle` bloquea por el mismo IPC: con el recuadro abierto, la orden no hacía nada, salía con 0 y `hyprlock` no entraba como respaldo. `lock_cmd` pregunta ahora `isLocked` (desde el siguiente inicio de sesión).
 
 Observado: la recarga automática de Quickshell 0.3.2 pierde a veces un cambio aunque la vigilancia esté activa (entre 2 y 4 de cada 6 ediciones seguidas a una recarga, con y sin `hold`). La petición por IPC cargó los archivos nuevos en las 24 corridas.
+
+**Error de la v1.33, corregido en la v1.34.** `shell.qml` usaba `Timer` sin importar `QtQuick` y no cargaba: el shell en marcha siguió en memoria, pero un inicio de sesión nuevo se habría quedado sin shell. La prueba de entonces copiaba el bloque IPC a un archivo que sí tenía la importación. `tests/shell-load` (también en la CI) pasa `qmllint` a todos los archivos y carga el `shell.qml` completo en un Quickshell sin pantalla, con `PanelWindow` sustituido por una ventana normal, y le pide `hold` y `reload`. Rechaza la v1.33 por las dos vías. Regla: la etiqueta se publica después de que pase la CI.
