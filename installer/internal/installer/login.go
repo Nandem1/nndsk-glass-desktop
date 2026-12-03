@@ -16,6 +16,8 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+
+	"golang.org/x/sys/unix"
 )
 
 // GreeterDir es donde vive el login del perfil: el usuario greeter no puede
@@ -208,15 +210,16 @@ func InstallGreeterFiles(dir, repo, name string, files map[string][]byte) error 
 		}
 		return nil
 	})
-	old := filepath.Join(dir, ".shell-old")
-	os.RemoveAll(old)
-	if err := os.Rename(filepath.Join(dir, "shell"), old); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
+	// Intercambio atómico: el login nunca se queda sin shell. El anterior queda
+	// en fresh y se borra al salir.
+	shell := filepath.Join(dir, "shell")
+	if _, err := os.Lstat(shell); errors.Is(err, fs.ErrNotExist) {
+		if err := os.Rename(fresh, shell); err != nil {
+			return err
+		}
+	} else if err := unix.Renameat2(unix.AT_FDCWD, fresh, unix.AT_FDCWD, shell, unix.RENAME_EXCHANGE); err != nil {
+		return fmt.Errorf("no se pudo reemplazar %s: %w", shell, err)
 	}
-	if err := os.Rename(fresh, filepath.Join(dir, "shell")); err != nil {
-		return err
-	}
-	os.RemoveAll(old)
 
 	env := []string{"export NNDSK_GREETER_USER=" + name}
 	for _, entry := range []struct{ file, variable string }{

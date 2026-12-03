@@ -120,3 +120,40 @@ func TestSyncUnits(t *testing.T) {
 		t.Errorf(".service inesperado:\n%s", serviceUnit)
 	}
 }
+
+// Mientras se sincroniza el login, el shell siempre está: ni un momento sin él.
+func TestGreeterShellIsNeverMissing(t *testing.T) {
+	repo, _ := filepath.Abs("../../..")
+	dir := t.TempDir()
+	files := map[string][]byte{"shell/greeter.qml": []byte("// login")}
+	if err := InstallGreeterFiles(dir, repo, "nndsk", files); err != nil {
+		t.Fatal(err)
+	}
+	stop, missing := make(chan struct{}), make(chan int)
+	go func() {
+		count := 0
+		for {
+			select {
+			case <-stop:
+				missing <- count
+				return
+			default:
+				if _, err := os.Stat(filepath.Join(dir, "shell")); err != nil {
+					count++
+				}
+			}
+		}
+	}()
+	for range 300 {
+		if err := InstallGreeterFiles(dir, repo, "nndsk", files); err != nil {
+			t.Fatal(err)
+		}
+	}
+	close(stop)
+	if count := <-missing; count > 0 {
+		t.Errorf("el shell del login faltó %d veces", count)
+	}
+	if left, _ := filepath.Glob(filepath.Join(dir, ".shell-*")); len(left) > 0 {
+		t.Errorf("quedaron restos: %v", left)
+	}
+}
