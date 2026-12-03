@@ -163,6 +163,7 @@ ShellRoot {
         palette: theme
         history: notificationHistory
         now: clock.date
+        month: calendarMonth
     }
 
     IpcHandler {
@@ -175,6 +176,12 @@ ShellRoot {
         precision: SystemClock.Minutes
     }
 
+    CalendarMonth {
+        id: calendarMonth
+        now: clock.date
+        localeName: regionOf(Quickshell.env("LC_ALL"), Quickshell.env("LC_TIME"), Quickshell.env("LANG"))
+    }
+
     Variants {
         model: Quickshell.screens
 
@@ -184,6 +191,7 @@ ShellRoot {
             screen: modelData
             palette: theme
             time: clock.date
+            dateText: calendarMonth.shortDate
             audioState: audio
             systemStats: sharedStats
             onSearchRequested: launcher.toggle(modelData)

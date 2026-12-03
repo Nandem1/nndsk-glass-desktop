@@ -14,6 +14,7 @@ PanelWindow {
 
     required property Theme palette
     required property date time
+    required property string dateText
     required property AudioState audioState
     required property SystemStats systemStats
     readonly property HyprlandMonitor monitor: screen ? Hyprland.monitorFor(screen) : null
@@ -171,7 +172,7 @@ PanelWindow {
 
         Text {
             anchors.verticalCenter: parent.verticalCenter
-            text: Qt.formatTime(bar.time, "HH:mm")
+            text: bar.dateText + "  " + Qt.formatTime(bar.time, "HH:mm")
             color: bar.palette.barForeground
             font.family: bar.palette.fontFamily
             font.pixelSize: 13

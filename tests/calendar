@@ -1,0 +1,79 @@
+#!/bin/sh
+# Prueba CalendarMonth.qml (los días del calendario y la fecha de la barra) con el
+# motor de QML, sin pantalla.
+set -u
+repo=$(cd "$(dirname "$0")/.." && pwd)
+qml=${QML:-/usr/lib/qt6/bin/qml}
+[ -x "$qml" ] || qml=$(command -v qml || true)
+[ -n "$qml" ] || { echo "calendar: falta qml (qt6-declarative)"; exit 2; }
+work=$(mktemp -d -t nndsk-calendar-test.XXXXXX)
+trap 'rm -rf "$work"' EXIT
+cat > "$work/test.qml" <<QML
+import QtQuick
+import "file:$repo/chezmoi/dot_config/quickshell/minimal-desktop"
+
+Item {
+    id: test
+    property int failures: 0
+    property int recomputed: 0
+    function check(name, ok, detail) {
+        if (ok) { console.log("ok   " + name) }
+        else { console.log("FALLA " + name + ": " + detail); failures++ }
+    }
+    function first() { const d = cal.days[0]; return d.year + "-" + (d.month + 1) + "-" + d.day }
+    function inMonth() { return cal.days.filter(d => d.inMonth).length }
+    function todays() { return cal.days.filter(d => cal.isToday(d)).length }
+
+    property var cal: CalendarMonth { localeName: "es_CL"; onDaysChanged: test.recomputed++ }
+
+    Component.onCompleted: {
+        cal.now = new Date(2026, 11, 2, 23, 19)
+        check("título", cal.title === "Diciembre 2026", cal.title)
+        check("fecha de la barra", cal.shortDate === "mié 2 dic", cal.shortDate)
+        check("semana desde el lunes", cal.weekdays.join("") === "LMMJVSD", cal.weekdays)
+        check("empieza el 30 de noviembre", first() === "2026-11-30", first())
+        check("42 días, 31 del mes y un hoy", cal.days.length === 42 && inMonth() === 31 && todays() === 1, inMonth())
+
+        recomputed = 0
+        cal.now = new Date(2026, 11, 2, 23, 20)
+        check("un minuto más no recalcula los días", recomputed === 0, recomputed)
+        cal.now = new Date(2026, 11, 3, 0, 0)
+        check("a medianoche hoy avanza", cal.isToday(cal.days[3]) && todays() === 1, todays())
+
+        cal.offset = 1
+        check("mes siguiente cambia de año", cal.title === "Enero 2027", cal.title)
+        cal.offset = -12
+        check("un año atrás", cal.title === "Diciembre 2025" && todays() === 0, cal.title)
+        cal.offset = 0
+        cal.now = new Date(2026, 11, 31, 23, 59)
+        cal.now = new Date(2027, 0, 1, 0, 0)
+        check("el año nuevo pasa solo", cal.title === "Enero 2027" && todays() === 1, cal.title)
+
+        cal.now = new Date(2028, 1, 10)
+        check("bisiesto", inMonth() === 29, inMonth())
+        cal.now = new Date(2027, 1, 10)
+        check("febrero que empieza en lunes", inMonth() === 28 && first() === "2027-2-1", first())
+        cal.now = new Date(2026, 10, 10)
+        check("mes que empieza en domingo", first() === "2026-10-26", first())
+
+        // Con el cambio de hora de Chile (a medianoche) no se repite ni falta un día.
+        cal.now = new Date(2026, 8, 10)
+        check("septiembre sin saltos", cal.days.filter(d => d.inMonth).every((d, i) => d.day === i + 1), "")
+
+        cal.localeName = "en_US"
+        cal.now = new Date(2026, 11, 2)
+        check("EE. UU.: desde el domingo", cal.weekdays.join("") === "SMTWTFS" && first() === "2026-11-29", first())
+        check("EE. UU.: el mes delante", cal.shortDate === "Wed Dec 2", cal.shortDate)
+
+        check("LC_ALL manda", cal.regionOf("de_DE.UTF-8", "es_CL.UTF-8", "en_US.UTF-8") === "de_DE", "")
+        check("LC_TIME antes que LANG", cal.regionOf(null, "es_CL.UTF-8", "en_US.UTF-8") === "es_CL", "")
+        check("LANG de respaldo", cal.regionOf(null, "", "es_ES@euro") === "es_ES", "")
+        check("sin región, inglés", cal.regionOf(null, null, "C.UTF-8") === "en_US" && cal.regionOf(null, null, null) === "en_US", "")
+
+        console.log(failures ? "calendar: " + failures + " fallos" : "calendar: todo correcto")
+        Qt.exit(failures ? 1 : 0)
+    }
+}
+QML
+TZ=America/Santiago QT_QPA_PLATFORM=offscreen QT_FORCE_STDERR_LOGGING=1 timeout 30 "$qml" "$work/test.qml" 2>&1 | sed 's/^qml: //' | tee "$work/log"
+grep -q "calendar: todo correcto" "$work/log"

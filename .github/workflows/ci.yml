@@ -34,6 +34,7 @@ jobs:
         run: |
           tests/dock-lens
           tests/dock-bounce
+          tests/calendar
           tests/shell-load
           tests/greeter-session
           tests/hyprglass-loader

@@ -12,6 +12,7 @@ PanelWindow {
     required property Theme palette
     required property NotificationHistory history
     required property date now
+    required property CalendarMonth month
     property string expandedApp: ""
 
     function toggle(requestedScreen) {
@@ -26,6 +27,7 @@ PanelWindow {
             return
         screen = destination
         expandedApp = ""
+        month.offset = 0
         visible = true
         body.forceActiveFocus()
     }
@@ -114,6 +116,12 @@ PanelWindow {
             spacing: 10
             focus: true
             Keys.onEscapePressed: center.close()
+
+            CalendarCard {
+                width: parent.width
+                palette: center.palette
+                month: center.month
+            }
 
             Item {
                 width: parent.width
