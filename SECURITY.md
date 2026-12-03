@@ -22,8 +22,9 @@ siguientes.
 GitHub cuál es la última versión y baja todo de la carpeta fija de esa
 etiqueta. Antes de pedir la contraseña, comprueba la suma SHA-256 del paquete y
 que traiga la versión anunciada. El paquete se compila en GitHub Actions a
-partir de la etiqueta. Las acciones están fijadas por commit, y el token de los
-flujos es de solo lectura salvo al publicar.
+partir de la etiqueta. Las acciones están fijadas por commit. El token de los
+flujos es de solo lectura, salvo en el trabajo que publica, que no compila nada.
+`NNDSK_RELEASES` cambia el origen (pruebas o una copia propia) y no exige HTTPS.
 
 **Código de terceros.** Quickshell (cuando hay que recompilarlo) y HyprGlass se
 descargan en un commit fijo, se compilan como usuario normal y solo el paquete
