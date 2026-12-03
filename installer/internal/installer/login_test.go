@@ -3,6 +3,7 @@ package installer
 import (
 	"archive/tar"
 	"bytes"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -32,7 +33,7 @@ func TestGreeterArchiveRoundTrip(t *testing.T) {
 	repo, _ := filepath.Abs("../../..")
 	home := greeterHome(t)
 	var archive bytes.Buffer
-	if err := WriteGreeterArchive(home, &archive); err != nil {
+	if err := WriteGreeterArchive(home, &archive, io.Discard); err != nil {
 		t.Fatal(err)
 	}
 	files, err := readGreeterArchive(&archive)
@@ -76,7 +77,7 @@ func TestGreeterArchiveRoundTrip(t *testing.T) {
 	}
 
 	// Sin el perfil aplicado, no hay paquete.
-	if err := WriteGreeterArchive(t.TempDir(), &archive); err == nil {
+	if err := WriteGreeterArchive(t.TempDir(), &archive, io.Discard); err == nil {
 		t.Error("empaquetó el login sin el shell generado")
 	}
 }
@@ -205,5 +206,27 @@ func TestRestoreLoginReturnsTheLatestConfig(t *testing.T) {
 	os.Mkdir(config, 0o755)
 	if err := activateGreetd(config, profile); err == nil || !strings.Contains(err.Error(), "previa") {
 		t.Errorf("siguió sin poder guardar la configuración previa: %v", err)
+	}
+}
+
+// Un fondo que root rechazaría no impide actualizar el resto del login.
+func TestGreeterArchiveSkipsOversizedImages(t *testing.T) {
+	home := greeterHome(t)
+	if err := os.Truncate(filepath.Join(home, "fondo.jpg"), maxGreeterFile+1); err != nil {
+		t.Fatal(err)
+	}
+	var archive, warnings bytes.Buffer
+	if err := WriteGreeterArchive(home, &archive, &warnings); err != nil {
+		t.Fatal(err)
+	}
+	files, err := readGreeterArchive(&archive)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := files["wallpaper"]; ok || files["shell/greeter.qml"] == nil || files["monitors.lua"] == nil {
+		t.Errorf("paquete inesperado: %d archivos", len(files))
+	}
+	if !strings.Contains(warnings.String(), "fondo.jpg") {
+		t.Errorf("no avisó: %q", warnings.String())
 	}
 }

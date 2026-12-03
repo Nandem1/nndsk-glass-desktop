@@ -64,8 +64,9 @@ func greeterSources(home string) map[string]string {
 
 // WriteGreeterArchive empaqueta en tar, con los permisos del usuario, lo que el
 // login necesita de su cuenta: el shell generado, el fondo, el avatar y los
-// monitores. Lo ejecuta "nndsk greeter-archive" en nombre de root.
-func WriteGreeterArchive(home string, out io.Writer) error {
+// monitores. Lo ejecuta "nndsk greeter-archive" en nombre de root. Avisa en
+// warnings de lo que omite por tamaño.
+func WriteGreeterArchive(home string, out, warnings io.Writer) error {
 	shell := filepath.Join(home, ".config/quickshell/minimal-desktop")
 	if _, err := os.Stat(filepath.Join(shell, "greeter.qml")); err != nil {
 		return errors.New("Aplica primero el perfil: falta el shell generado con greeter.qml.")
@@ -107,7 +108,12 @@ func WriteGreeterArchive(home string, out io.Writer) error {
 	}
 	for _, name := range []string{"face", "monitors.lua", "wallpaper"} {
 		source := greeterSources(home)[name]
-		if info, err := os.Stat(source); err != nil || !info.Mode().IsRegular() {
+		info, err := os.Stat(source)
+		if err != nil || !info.Mode().IsRegular() {
+			continue
+		}
+		if info.Size() > maxGreeterFile {
+			fmt.Fprintf(warnings, "%s pasa de %d MiB: el login se actualiza sin ese archivo.\n", source, maxGreeterFile>>20)
 			continue
 		}
 		if err := add(name, source); err != nil {
@@ -325,6 +331,7 @@ func GreeterSync(repo, name string, setup bool, out io.Writer) error {
 	if err := command.Run(); err != nil {
 		return fmt.Errorf("%s: %w", strings.TrimSpace(stderr.String()), err)
 	}
+	out.Write(stderr.Bytes()) // avisos: archivos que no caben
 	files, err := readGreeterArchive(&archive)
 	if err != nil {
 		return err
@@ -434,7 +441,7 @@ func (in *Installer) LoginCommand(nonInteractive bool) *exec.Cmd {
 
 // SetupLogin instala el login, pidiendo la contraseña en la terminal.
 func (in *Installer) SetupLogin() error {
-	if err := WriteGreeterArchive(in.Destination, io.Discard); err != nil {
+	if err := WriteGreeterArchive(in.Destination, io.Discard, io.Discard); err != nil {
 		return err
 	}
 	fmt.Fprintln(in.Out, "Instalando el login del perfil en "+GreeterDir+" (pide la contraseña de administrador).")

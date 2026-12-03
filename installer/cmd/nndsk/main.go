@@ -106,7 +106,7 @@ func runGreeter(args []string) error {
 		if err != nil {
 			return err
 		}
-		return installer.WriteGreeterArchive(home, os.Stdout)
+		return installer.WriteGreeterArchive(home, os.Stdout, os.Stderr)
 	default:
 		flags := flag.NewFlagSet("nndsk greeter-sync", flag.ContinueOnError)
 		name := flags.String("user", "", "usuario cuyo fondo y tema muestra el login")
