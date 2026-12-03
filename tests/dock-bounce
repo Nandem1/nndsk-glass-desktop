@@ -1,0 +1,87 @@
+#!/bin/sh
+# Prueba DockBounce.qml (el rebote al abrir una app) con el motor de QML, sin
+# pantalla ni Hyprland y con el reloj movido a mano.
+set -u
+repo=$(cd "$(dirname "$0")/.." && pwd)
+qml=${QML:-/usr/lib/qt6/bin/qml}
+[ -x "$qml" ] || qml=$(command -v qml || true)
+[ -n "$qml" ] || { echo "dock-bounce: falta qml (qt6-declarative)"; exit 2; }
+work=$(mktemp -d -t nndsk-bounce-test.XXXXXX)
+trap 'rm -rf "$work"' EXIT
+cat > "$work/test.qml" <<QML
+import QtQuick
+import "file:$repo/chezmoi/dot_config/quickshell/minimal-desktop"
+
+Item {
+    id: test
+    property int failures: 0
+    function check(name, ok, detail) {
+        if (ok) { console.log("ok   " + name) }
+        else { console.log("FALLA " + name + (detail !== undefined ? ": " + detail : "")); failures++ }
+    }
+    function app(key, windows, pinned) { return { key: key, windows: Array(windows).fill({}), pinned: pinned } }
+
+    property var b: DockBounce { height: 20; animated: false }
+    property var live: DockBounce { height: 20 }
+
+    Component.onCompleted: {
+        const closed = [app("a", 0, true), app("b", 0, true), app("c", 1, true), app("x", 1, false)]
+        b.update(closed)
+        check("en reposo no corre", !b.running && b.liftOf("a") === 0)
+        b.start("c", closed); b.start("zzz", closed)
+        check("una app abierta o fuera del Dock no rebota", !b.running)
+
+        b.start("a", closed)
+        check("empieza en el suelo", b.running && b.liftOf("a") === 0)
+        b.advance(b.period / 2)
+        check("a medio salto está arriba", Math.abs(b.liftOf("a") - 20) < 0.01, b.liftOf("a"))
+        check("las demás no se mueven", b.liftOf("b") === 0)
+        b.start("a", closed)
+        check("otro clic no reinicia el salto", Math.abs(b.liftOf("a") - 20) < 0.01)
+        b.update(closed)
+        check("un cambio ajeno no lo corta", Math.abs(b.liftOf("a") - 20) < 0.01)
+
+        b.start("b", closed)
+        const opened = [app("a", 1, true), app("b", 0, true), app("c", 1, true), app("x", 1, false)]
+        b.update(opened)
+        check("con ventana acaba el salto en curso", b.liftOf("a") > 19 && b.bouncing("a"))
+        b.advance(b.period / 2 + 1)
+        check("y aterriza", !b.bouncing("a") && b.liftOf("a") === 0)
+        check("la otra sigue", b.bouncing("b"))
+
+        b.update(opened.concat([app("rara", 1, false)]))
+        b.advance(b.period)
+        check("una app nueva sin anclar termina el rebote", !b.running)
+
+        b.start("b", closed)
+        b.advance(b.limit - 1)
+        check("sigue hasta el límite", b.running)
+        b.advance(b.period + 1)
+        check("se rinde sin ventana", !b.running)
+
+        live.start("a", closed)
+        check("el reloj arranca con el rebote", live.clock.running)
+        timer.start()
+    }
+    Timer {
+        id: timer
+        interval: 300
+        onTriggered: {
+            test.check("el reloj avanza solo", live.now > 100, live.now)
+            live.update([app("a", 1, true)])
+            stop.start()
+        }
+    }
+    Timer {
+        id: stop
+        interval: 900
+        onTriggered: {
+            test.check("y se apaga al terminar", !live.running && !live.clock.running)
+            Qt.exit(test.failures > 0 ? 1 : 0)
+        }
+    }
+}
+QML
+out=$(QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen timeout 20 "$qml" "$work/test.qml" 2>&1); status=$?
+echo "$out" | sed 's/^qml: //' | grep -E '^(ok |FALLA)|rror'
+if [ $status -eq 0 ]; then echo "dock-bounce: todo correcto"; else echo "dock-bounce: fallos (estado $status)"; exit 1; fi

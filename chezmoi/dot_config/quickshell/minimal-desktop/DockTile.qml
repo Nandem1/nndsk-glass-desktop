@@ -12,6 +12,7 @@ Item {
     required property int iconSize
     required property bool plates
     property real zoom: 1
+    property real lift: 0              // píxeles que sube al rebotar
 
     signal pointerChanged(bool inside)
     signal activated()                 // clic izquierdo
@@ -41,67 +42,76 @@ Item {
     Accessible.role: Accessible.Button
     Accessible.name: app.name
 
-    // Variante "plates": todos los iconos sobre la misma placa, como en macOS.
-    Rectangle {
-        visible: tile.plates && !tile.squareArt
-        anchors.fill: parent
-        radius: tile.radius
-        color: Qt.alpha(tile.palette.textPrimary, 0.10)
-        border.width: 1
-        border.color: tile.palette.glassEdge
-    }
+    // Lo que se ve del icono. Solo esto salta: la zona del ratón y el punto se
+    // quedan en su sitio, así el puntero no sale y entra con cada rebote.
+    Item {
+        id: face
+        width: tile.width
+        height: tile.height
+        y: -tile.lift
 
-    Image {
-        id: art
-        anchors.centerIn: parent
-        readonly property real side: tile.squareArt ? tile.width * (tile.plates ? 1 : 0.9)
-                                    : tile.width * (tile.plates ? 0.74 : 1)
-        width: side
-        height: side
-        sourceSize.width: tile.iconSize * 2
-        sourceSize.height: tile.iconSize * 2
-        fillMode: Image.PreserveAspectFit
-        source: tile.app.icon
-        asynchronous: true
-        visible: !tile.squareArt && tile.hasIcon
-    }
-
-    // Icono de letra para las apps sin icono.
-    Rectangle {
-        visible: !tile.hasIcon
-        anchors.centerIn: parent
-        width: tile.width * 0.9
-        height: width
-        radius: tile.radius
-        color: Qt.hsla(tile.hue, 0.30, 0.30, 1)
-        border.width: 1
-        border.color: Qt.hsla(tile.hue, 0.30, 0.50, 0.55)
-        Text {
-            anchors.centerIn: parent
-            text: tile.initial
-            color: Qt.hsla(tile.hue, 0.25, 0.92, 1)
-            font.family: tile.palette.fontFamily
-            font.weight: Font.DemiBold
-            font.pixelSize: Math.round(parent.width * 0.52)
+        // Variante "plates": todos los iconos sobre la misma placa, como en macOS.
+        Rectangle {
+            visible: tile.plates && !tile.squareArt
+            anchors.fill: parent
+            radius: tile.radius
+            color: Qt.alpha(tile.palette.textPrimary, 0.10)
+            border.width: 1
+            border.color: tile.palette.glassEdge
         }
-    }
 
-    // Recorte redondeado para los iconos cuadrados.
-    Rectangle {
-        id: roundMask
-        anchors.fill: art
-        radius: tile.radius * art.side / tile.width
-        visible: false
-        layer.enabled: true
-    }
-    MultiEffect {
-        visible: tile.squareArt && tile.hasIcon
-        anchors.fill: art
-        source: art
-        maskEnabled: true
-        maskSource: roundMask
-        maskThresholdMin: 0.5
-        maskSpreadAtMin: 1.0
+        Image {
+            id: art
+            anchors.centerIn: parent
+            readonly property real side: tile.squareArt ? tile.width * (tile.plates ? 1 : 0.9)
+                                        : tile.width * (tile.plates ? 0.74 : 1)
+            width: side
+            height: side
+            sourceSize.width: tile.iconSize * 2
+            sourceSize.height: tile.iconSize * 2
+            fillMode: Image.PreserveAspectFit
+            source: tile.app.icon
+            asynchronous: true
+            visible: !tile.squareArt && tile.hasIcon
+        }
+
+        // Icono de letra para las apps sin icono.
+        Rectangle {
+            visible: !tile.hasIcon
+            anchors.centerIn: parent
+            width: tile.width * 0.9
+            height: width
+            radius: tile.radius
+            color: Qt.hsla(tile.hue, 0.30, 0.30, 1)
+            border.width: 1
+            border.color: Qt.hsla(tile.hue, 0.30, 0.50, 0.55)
+            Text {
+                anchors.centerIn: parent
+                text: tile.initial
+                color: Qt.hsla(tile.hue, 0.25, 0.92, 1)
+                font.family: tile.palette.fontFamily
+                font.weight: Font.DemiBold
+                font.pixelSize: Math.round(parent.width * 0.52)
+            }
+        }
+
+        // Recorte redondeado para los iconos cuadrados.
+        Rectangle {
+            id: roundMask
+            anchors.fill: art
+            radius: tile.radius * art.side / tile.width
+            visible: false
+            layer.enabled: true
+        }
+        MultiEffect {
+            visible: tile.squareArt && tile.hasIcon
+            anchors.fill: art
+            source: art
+            maskEnabled: true
+            maskSource: roundMask
+            maskThresholdMin: 0.5
+            maskSpreadAtMin: 1.0
+        }
     }
 
     // Punto de app abierta, bajo el icono; más claro si es la activa.

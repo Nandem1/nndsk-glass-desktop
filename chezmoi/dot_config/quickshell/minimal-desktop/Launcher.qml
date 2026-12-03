@@ -71,6 +71,7 @@ PanelWindow {
         if (!entry)
             return
         closeLauncher()
+        dock?.bounce.start(entry.id, dock.apps)
         if (uwsm)
             Quickshell.execDetached(["uwsm", "app", "--", entry.id + ".desktop"])
         else

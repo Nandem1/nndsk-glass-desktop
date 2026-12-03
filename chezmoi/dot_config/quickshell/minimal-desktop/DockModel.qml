@@ -29,6 +29,10 @@ Scope {
     // Iconos que Wine no instala en el tema: se sacan del .exe.
     ExeIcons { id: exeIcons }
 
+    // Rebote de los iconos mientras se abre su app (compartido por todos los monitores).
+    readonly property DockBounce bounce: DockBounce { height: model.palette.dockIconSize * 0.55 }
+    onAppsChanged: bounce.update(apps)
+
     function appIdOf(toplevel) {
         return toplevel?.wayland?.appId || toplevel?.lastIpcObject?.class || ""
     }
@@ -120,6 +124,7 @@ Scope {
     function launch(app, action) {
         if (!app?.entry)
             return
+        bounce.start(app.key, apps)
         const id = app.entry.id + ".desktop" + (action ? ":" + action.id : "")
         if (Quickshell.env("UWSM_FINALIZE_VARNAMES"))
             Quickshell.execDetached(["uwsm", "app", "--", id])

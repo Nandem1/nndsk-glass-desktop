@@ -33,6 +33,7 @@ jobs:
       - name: Login de respaldo, cargador de HyprGlass, aviso de pacman y lupa del Dock
         run: |
           tests/dock-lens
+          tests/dock-bounce
           tests/greeter-session
           tests/hyprglass-loader
           tests/pacman-hook

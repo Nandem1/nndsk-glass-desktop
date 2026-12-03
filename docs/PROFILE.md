@@ -323,3 +323,13 @@ Un juego de Faugus (Wine/Proton) abre ventanas con clases como `steam_app_faugus
 
 Segunda carrera en la recarga (v1.31): al instalar v1.30, `DockModel.qml` se escribió 4 ms antes que `ExeIcons.qml` y la recarga automática falló; una recarga posterior sí cargó (6 s después), pero el instalador avisó igual. El reintento de v1.28 reiniciaba la hora de referencia en cada petición por IPC, así que una recarga correcta registrada entre dos peticiones quedaba fuera de la búsqueda siguiente, y tras la última petición no volvía a comprobar. Ahora la hora de referencia no se mueve (se escribe todo antes de empezar a esperar) y se comprueba una vez más al final.
 
+
+## Rebote al abrir una app (2 de diciembre de 2026)
+
+Al abrir desde el Dock o desde Spotlight una app anclada y sin ventanas, su icono salta (22 px con iconos de 40, un salto cada 640 ms) hasta que aparece su ventana; siempre termina el salto en curso.
+
+- **`DockBounce.qml`** guarda el estado y el reloj, fuera de los iconos: la lista del Dock recrea todos sus iconos con cada cambio de ventanas y una animación dentro de `DockTile` se cortaría. El reloj (`FrameAnimation`) solo corre mientras algo rebota. `DockModel` lo comparte con todos los monitores.
+- **Cuándo termina:** la app tiene ventana, sale del Dock, aparece una app nueva sin anclar (suele ser la misma, con una clase de ventana distinta de su `.desktop`) o pasan 20 s (apps que arrancan en la bandeja).
+- **Solo salta la imagen** (`face` en `DockTile`): la zona del ratón no se mueve, así el puntero no entra y sale con cada salto. El nombre se oculta mientras tanto. La ventana del Dock (transparente) es 22 px más alta para que quepa el salto con la lupa al máximo; el espacio reservado no cambia.
+- **Límite:** los juegos abiertos desde otro lanzador (Battle.net desde Faugus) no rebotan, porque no tienen icono en el Dock hasta que abren su ventana.
+- **Comprobado** con `tests/dock-bounce` (16 comprobaciones, también en la CI) y dibujando el Dock en un Quickshell sin pantalla, con una ventana normal en lugar de `PanelWindow`. No se probó en el Hyprland anidado: el usuario estaba jugando.

@@ -83,8 +83,9 @@ PanelWindow {
     exclusiveZone: restHeight + gap
     // Tamaño máximo: la cápsula crece hacia arriba y a los lados dentro de él.
     implicitWidth: lens.restRowWidth + 2 * sidePadding + lens.maxExtra + 4
-    // Alto máximo: la repisa en reposo y, encima, lo que sobresale el icono más grande.
-    implicitHeight: bottomPadding + iconSize * magnification + 8
+    // Alto máximo: la repisa en reposo y, encima, lo que sobresale el icono más grande
+    // y lo que salta un icono al abrir su app.
+    implicitHeight: bottomPadding + iconSize * magnification + 8 + model.bounce.height
     // Solo la cápsula recibe el puntero; el resto de la ventana es transparente.
     // Reciben el puntero la cápsula y los iconos (que sobresalen de ella); el
     // resto de la ventana, transparente, deja pasar los clics.
@@ -179,6 +180,7 @@ PanelWindow {
                     iconSize: dock.iconSize
                     plates: dock.plates
                     zoom: lens.zoomOf(slot.index)
+                    lift: dock.model.bounce.liftOf(slot.modelData.key)
                     onPointerChanged: inside => {
                         if (inside) {
                             dock.hoveredTile = tile
@@ -206,7 +208,8 @@ PanelWindow {
         palette: dock.palette
         atBottom: true
         edgeOffset: dock.menuOffset
-        wanted: dock.hoveredTile !== null
+        // Se oculta mientras el icono rebota: saltaría por encima del nombre.
+        wanted: dock.hoveredTile !== null && !dock.model.bounce.bouncing(dock.hoveredTile.app?.key)
         showDelay: 0   // el nombre aparece al instante, como en macOS
         hideDelay: 120 // pasar entre dos iconos no destruye la ventana del globo
         text: target?.Accessible.name ?? ""
