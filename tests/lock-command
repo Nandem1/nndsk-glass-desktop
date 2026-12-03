@@ -1,0 +1,40 @@
+#!/bin/sh
+# Prueba lock_cmd de hypridle.conf con un quickshell, un pidof y un hyprlock de
+# mentira: con hyprlock activo no se llama al shell (Quickshell 0.3.2 se cae si
+# Hyprland le rechaza el bloqueo) y, si el shell no bloquea, entra hyprlock.
+set -u
+repo=$(cd "$(dirname "$0")/.." && pwd)
+work=$(mktemp -d -t nndsk-lock.XXXXXX)
+trap 'rm -rf "$work"' EXIT
+command=$(sed -n 's/^ *lock_cmd = //p' "$repo/chezmoi/dot_config/hypr/hypridle.conf")
+[ -n "$command" ] || { echo "FALLA: no hay lock_cmd"; exit 1; }
+cat > "$work/pidof" <<'FAKE'
+#!/bin/sh
+[ "$HYPRLOCK" = activo ]
+FAKE
+cat > "$work/quickshell" <<'FAKE'
+#!/bin/sh
+echo shell >> "$LOG"
+[ "$SHELL_STATE" = ausente ] && exit 255
+case "$*" in *isLocked) [ "$SHELL_STATE" = bloquea ] && echo true || echo "Not ready" ;; esac
+FAKE
+cat > "$work/hyprlock" <<'FAKE'
+#!/bin/sh
+echo hyprlock >> "$LOG"
+FAKE
+chmod +x "$work/pidof" "$work/quickshell" "$work/hyprlock"
+
+failures=0
+check() { # hyprlock, shell, programas que deben ejecutarse
+    : > "$work/log"
+    HYPRLOCK=$1 SHELL_STATE=$2 LOG=$work/log PATH=$work:$PATH sh -c "$command"
+    used=$(uniq "$work/log" | paste -sd' ')
+    if [ "$used" = "$3" ]; then echo "ok   hyprlock $1, shell $2: ${used:-nada}"
+    else echo "FALLA hyprlock $1, shell $2: ${used:-nada}, se esperaba ${3:-nada}"; failures=$((failures + 1)); fi
+}
+check inactivo bloquea shell
+check inactivo "no listo" "shell hyprlock"
+check inactivo ausente "shell hyprlock"
+check activo bloquea ""
+check activo ausente ""
+[ "$failures" -eq 0 ] && echo "lock-command: todo correcto" || { echo "lock-command: $failures fallos"; exit 1; }

@@ -103,9 +103,6 @@ Scope {
     WlSessionLock {
         id: sessionLock
         locked: root.locked
-        // Si el compositor rechaza el bloqueo o lo retira, no queda como
-        // bloqueado: impediría bloquear después.
-        onSecureStateChanged: if (!secure) root.locked = false
 
         WlSessionLockSurface {
             id: surface

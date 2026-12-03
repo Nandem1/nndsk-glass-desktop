@@ -20,21 +20,7 @@ missing=$(cd "$shell" && /usr/lib/qt6/bin/qmllint -I /usr/lib/qt6/qml ./*.qml 2>
 [ -z "$missing" ] || { echo "FALLA tipos sin importar:"; echo "$missing"; exit 1; }
 echo "ok   todos los tipos están importados"
 
-sed -i -E -e 's/\bPanelWindow( *\{)/StubPanel\1/' -e 's/\bWlSessionLock( *\{)/StubLock\1/' \
-    -e '/^ *WlrLayershell\.[a-zA-Z]+:/d' "$shell"/*.qml
-# Un compositor que rechaza el bloqueo (otro programa ya bloquea). Como Quickshell
-# 0.3.2, avisa con secureStateChanged y no con lockedChanged.
-cat > "$shell/StubLock.qml" <<'QML'
-import QtQuick
-QtObject {
-    id: lock
-    property bool locked
-    readonly property bool secure: false
-    default property Component surface
-    signal secureStateChanged()
-    property Timer answer: Timer { interval: 50; running: lock.locked; onTriggered: lock.secureStateChanged() }
-}
-QML
+sed -i -E -e 's/\bPanelWindow( *\{)/StubPanel\1/' -e '/^ *WlrLayershell\.[a-zA-Z]+:/d' "$shell"/*.qml
 cat > "$shell/StubPanel.qml" <<'QML'
 import QtQuick
 import Quickshell
@@ -71,10 +57,6 @@ if [ "$failures" = 0 ]; then
     silent hold; check "atiende hold" $?
     silent reload; check "atiende reload" $?
     loads 2; check "y recarga" $?
-
-    quickshell --path "$shell" ipc call lock lock
-    sleep 0.5
-    [ "$(quickshell --path "$shell" ipc call lock isLocked)" = false ]; check "un bloqueo rechazado no queda como bloqueado" $?
 
     # Un aviso de 1 s debe expirar (motivo 1) aunque sigan llegando otros.
     DBUS_SESSION_BUS_ADDRESS=$(cat "$work/bus"); export DBUS_SESSION_BUS_ADDRESS

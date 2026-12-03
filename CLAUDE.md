@@ -18,7 +18,7 @@ cd installer && gofmt -l . && go vet ./... && staticcheck ./... && go test -race
 tests/rehearse-install      # instalador: aplica, corta, restaura (necesita Hyprland)
 tests/shell-load            # carga el shell entero: detecta imports que faltan
 tests/outside-close; tests/calendar; tests/dock-lens; tests/dock-bounce
-tests/greeter-session; tests/hyprglass-loader; tests/pacman-hook
+tests/greeter-session; tests/hyprglass-loader; tests/pacman-hook; tests/lock-command
 ```
 
 ## Reglas
@@ -45,7 +45,8 @@ trabajo no trivial lee solo lo que toca: `docs/PROFILE.md` es la entrada, y `SEC
 todo lo que corre como root.
 
 - Si cambian límites, contratos, login o permisos, integraciones, unidades, reglas o
-  publicación, usa la skill `living-architecture` en modo MAINTAIN y actualiza en el mismo
+  publicación, usa la skill
+  [`living-architecture`](https://github.com/Nandem1/nndsk-stack) (se instala aparte) en modo MAINTAIN y actualiza en el mismo
   cambio solo los documentos afectados. Lo estético y las refactorizaciones sin efecto no
   necesitan documentos.
 - `docs/historia/` es registro: se añade a `CAMBIOS.md`, no se reescribe.
