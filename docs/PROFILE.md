@@ -333,3 +333,19 @@ Al abrir desde el Dock o desde Spotlight una app anclada y sin ventanas, su icon
 - **Solo salta la imagen** (`face` en `DockTile`): la zona del ratón no se mueve, así el puntero no entra y sale con cada salto. El nombre se oculta mientras tanto. La ventana del Dock (transparente) es 22 px más alta para que quepa el salto con la lupa al máximo; el espacio reservado no cambia.
 - **Límite:** los juegos abiertos desde otro lanzador (Battle.net desde Faugus) no rebotan, porque no tienen icono en el Dock hasta que abren su ventana.
 - **Comprobado** con `tests/dock-bounce` (16 comprobaciones, también en la CI) y dibujando el Dock en un Quickshell sin pantalla, con una ventana normal en lugar de `PanelWindow`. No se probó en el Hyprland anidado: el usuario estaba jugando.
+
+## Recarga del shell: la causa de fondo (2 de diciembre de 2026, v1.33)
+
+Al instalar v1.32 volvió el aviso («DockBounce is not a type») y el shell siguió con la configuración anterior. Reproducido en un Quickshell sin pantalla (`QT_QPA_PLATFORM=offscreen`, `XDG_RUNTIME_DIR` propio y corto), con dos causas:
+
+- **El recuadro de Quickshell tras una recarga deja sordo su IPC.** Mientras está abierto, cualquier `ipc call` responde «Not ready to accept queries yet.» **y sale con 0**. El instalador contaba esas peticiones como buenas y nunca llegaba a tocar `shell.qml`, que sí recarga en ese estado. Con `QS_NO_RELOAD_POPUP=1` el IPC responde siempre.
+- **La carrera de escritura.** Quickshell recarga al cambiar cada archivo y chezmoi los escribe de uno en uno.
+
+Cambios:
+
+- El instalador llama a `shell hold` (`Quickshell.watchFiles = false`) antes de escribir, y a `shell reload` al terminar: una sola recarga, con todo escrito. La recarga devuelve la vigilancia; si el instalador se corta, vuelve al minuto. También al restaurar un respaldo. Con un shell anterior, sin `hold`, sigue el camino de antes.
+- Una orden por IPC solo cuenta si sale con 0 **y no responde nada** (`ipcAccepted`); si no, se toca `shell.qml`.
+- `nndsk-shell` exporta `QS_NO_RELOAD_POPUP=1` (desde el siguiente inicio de sesión). Los errores de recarga quedan en el registro.
+- **Bloqueo de pantalla.** `hypridle` bloquea por el mismo IPC: con el recuadro abierto, la orden no hacía nada, salía con 0 y `hyprlock` no entraba como respaldo. `lock_cmd` pregunta ahora `isLocked` (desde el siguiente inicio de sesión).
+
+Observado: la recarga automática de Quickshell 0.3.2 pierde a veces un cambio aunque la vigilancia esté activa (entre 2 y 4 de cada 6 ediciones seguidas a una recarga, con y sin `hold`). La petición por IPC cargó los archivos nuevos en las 24 corridas.

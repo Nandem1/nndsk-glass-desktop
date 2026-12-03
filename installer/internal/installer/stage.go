@@ -475,6 +475,7 @@ func (in *Installer) ApplyStage(stage *Stage) (string, error) {
 	}
 	fmt.Fprintf(in.Out, "Respaldo: %s\n", backup)
 
+	held := in.holdQuickshell(paths)
 	apply := func() error {
 		// Primero los archivos que cargan las entradas editadas, después las entradas.
 		if len(stage.Diff) > 0 {
@@ -518,13 +519,16 @@ func (in *Installer) ApplyStage(stage *Stage) (string, error) {
 		if err := in.reloadUserUnits(stage.Name); err != nil {
 			return err
 		}
-		in.reloadQuickshell(original, applied)
+		in.reloadQuickshell(original, applied, held)
 		in.reloadHyprland(original, applied)
 		return nil
 	}
 	if err := apply(); err != nil {
 		in.restoreFiles(backup, original, createdDirs)
 		stage.settings.Restore(stage.Preferences)
+		if held {
+			in.shellIPC("reload")
+		}
 		fmt.Fprintln(in.Err, "Se restauró el estado previo tras interrumpirse la aplicación.")
 		return "", err
 	}
@@ -590,7 +594,12 @@ func (in *Installer) Restore(backup string, manifest *Manifest) error {
 	if len(changed) > 0 {
 		return fmt.Errorf("Hay cambios posteriores en: %s", strings.Join(changed, ", "))
 	}
-	if err := in.restoreFiles(backup, original, manifest.CreatedDirs); err != nil {
+	held := in.holdQuickshell(names)
+	err := in.restoreFiles(backup, original, manifest.CreatedDirs)
+	if held {
+		in.shellIPC("reload")
+	}
+	if err != nil {
 		return err
 	}
 	if err := settings.Restore(preferences); err != nil {

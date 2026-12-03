@@ -68,11 +68,40 @@ func changedUnder(prefix string, original, applied map[string]*Snapshot) bool {
 	return false
 }
 
-// reloadQuickshell: Quickshell recarga al cambiar cada archivo y chezmoi los
-// escribe de uno en uno; una recarga a mitad puede quedarse con la
-// configuración anterior. Se toca shell.qml al final y se confirma en el registro.
-func (in *Installer) reloadQuickshell(original, applied map[string]*Snapshot) {
-	const profile = ".config/quickshell/minimal-desktop/"
+const shellFiles = ".config/quickshell/minimal-desktop/"
+
+// shellIPC llama a una función del shell en marcha. Quickshell sale con 0 aunque
+// no la atienda («Not ready to accept queries yet», por ejemplo con el recuadro
+// de error de una recarga abierto): solo cuenta si además no responde nada.
+func (in *Installer) shellIPC(function string) bool {
+	output, err := exec.Command("quickshell", "--path", filepath.Join(in.Destination, shellFiles),
+		"ipc", "call", "shell", function).CombinedOutput()
+	return ipcAccepted(output, err)
+}
+
+func ipcAccepted(output []byte, err error) bool {
+	return err == nil && len(bytes.TrimSpace(output)) == 0
+}
+
+// holdQuickshell pausa la recarga automática antes de escribir archivos del shell.
+// Quickshell recarga al cambiar cada archivo y chezmoi los escribe de uno en uno:
+// sin la pausa carga una mezcla de nuevos y viejos (un componente que aún no
+// existe) y falla. La vigilancia vuelve sola con la siguiente recarga.
+func (in *Installer) holdQuickshell(paths []string) bool {
+	if !in.live() || !unitActive(ShellUnit) {
+		return false
+	}
+	for _, path := range paths {
+		if strings.HasPrefix(path, shellFiles) {
+			return in.shellIPC("hold")
+		}
+	}
+	return false
+}
+
+// reloadQuickshell pide la recarga con todo ya escrito y la confirma en el registro.
+func (in *Installer) reloadQuickshell(original, applied map[string]*Snapshot, held bool) {
+	const profile = shellFiles
 	// Si cambió el servicio del shell (su entorno, por ejemplo), recargar el QML
 	// no basta: el proceso conserva el entorno viejo. Se reinicia el servicio;
 	// las apps abiertas son unidades propias (uwsm app) y siguen abiertas.
@@ -100,44 +129,26 @@ func (in *Installer) reloadQuickshell(original, applied map[string]*Snapshot) {
 	if !unitActive(ShellUnit) {
 		return // El shell del perfil no está en marcha: nada que recargar.
 	}
-	// Quickshell se recarga solo al cambiar cada archivo, y puede hacerlo a mitad
-	// de la escritura, con una mezcla de archivos nuevos y viejos (por ejemplo, un
-	// componente nuevo que aún no existe): esa recarga falla y no se repite sola.
-	// Basta con una recarga que termine después del último archivo escrito: esta
-	// función corre cuando ya está todo escrito, y esa hora no se mueve aunque se
-	// pida otra recarga (si no, una recarga correcta registrada entre dos peticiones
-	// quedaría fuera de la siguiente búsqueda y se daría por fallida).
-	written := time.Now().Add(-time.Second)
-	loaded := func() bool {
-		log, _ := exec.Command("journalctl", "--user", "-u", ShellUnit, "--since",
-			fmt.Sprintf("@%d", written.Unix()), "-o", "cat", "--no-pager").Output()
-		return bytes.Contains(log, []byte("Configuration Loaded"))
-	}
-	confirmed := func() bool {
-		if loaded() {
-			fmt.Fprintln(in.Out, "Quickshell recargó la configuración.")
-			return true
-		}
-		return false
-	}
-	for attempt := 0; attempt < 8; attempt++ {
+	// Con la vigilancia en pausa (holdQuickshell) no hubo recargas a medias y se pide
+	// una ya. Sin ella (un shell anterior), se deja terminar la recarga automática
+	// que pueda estar en curso, que quizá leyó una mezcla de archivos, y se pide otra.
+	if !held {
 		time.Sleep(750 * time.Millisecond)
-		if confirmed() {
+	}
+	// Esta hora no se mueve aunque se pida otra recarga: si no, una recarga correcta
+	// registrada entre dos peticiones quedaría fuera de la búsqueda siguiente.
+	since := fmt.Sprintf("@%.6f", float64(time.Now().UnixMicro())/1e6)
+	for attempt := 0; attempt < 10; attempt++ {
+		if attempt%3 == 0 && !in.shellIPC("reload") {
+			touch(entry) // sin IPC, Quickshell recarga al cambiar shell.qml
+		}
+		time.Sleep(750 * time.Millisecond)
+		log, _ := exec.Command("journalctl", "--user", "-u", ShellUnit, "--since", since,
+			"-o", "cat", "--no-pager").Output()
+		if bytes.Contains(log, []byte("Configuration Loaded")) {
+			fmt.Fprintln(in.Out, "Quickshell recargó la configuración.")
 			return
 		}
-		if attempt%2 == 1 {
-			// IPC del shell (shell reload); los shells anteriores solo atienden
-			// un cambio en shell.qml.
-			if exec.Command("quickshell", "--path", filepath.Join(in.Destination, profile),
-				"ipc", "call", "shell", "reload").Run() != nil {
-				touch(entry)
-			}
-		}
-	}
-	// La última petición también necesita su tiempo para terminar de cargar.
-	time.Sleep(1500 * time.Millisecond)
-	if confirmed() {
-		return
 	}
 	// Sigue sin cargar: se muestra la causa que dejó Quickshell.
 	if log, _ := exec.Command("journalctl", "--user", "-u", ShellUnit, "--since", "-1min",

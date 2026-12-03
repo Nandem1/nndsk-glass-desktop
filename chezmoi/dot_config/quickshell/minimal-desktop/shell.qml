@@ -37,6 +37,17 @@ ShellRoot {
     IpcHandler {
         target: "shell"
         function reload(): void { Quickshell.reload(false) }
+        // El instalador pausa la recarga automática mientras escribe los archivos.
+        // Vuelve con la recarga siguiente o, si el instalador se cortó, al minuto.
+        function hold(): void {
+            Quickshell.watchFiles = false
+            resumeWatching.restart()
+        }
+    }
+    Timer {
+        id: resumeWatching
+        interval: 60000
+        onTriggered: Quickshell.watchFiles = true
     }
 
     IpcHandler {

@@ -11,6 +11,10 @@
 #   NNDSK_RHI=opengl|vulkan   forces a backend (opengl also skips the detection)
 #   rm ~/.local/state/nndsk/no-vulkan   tries Vulkan again after a failure
 set -u
+# Without this, the box Quickshell shows after a reload makes it ignore every IPC
+# call while it is open (with exit status 0): Super+L, the launcher, the installer.
+# Reload errors are still in the journal.
+export QS_NO_RELOAD_POPUP=1
 shell="${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/minimal-desktop"
 marker="${XDG_STATE_HOME:-$HOME/.local/state}/nndsk/no-vulkan"
 
