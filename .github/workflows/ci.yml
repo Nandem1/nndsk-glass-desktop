@@ -17,7 +17,7 @@ jobs:
     container: archlinux:latest
     steps:
       - name: Herramientas
-        run: pacman -Syu --noconfirm --needed git go gcc chezmoi dbus dconf xorg-server-xvfb lua qt6-declarative quickshell hyprland shellcheck staticcheck
+        run: pacman -Syu --noconfirm --needed git go gcc diffutils chezmoi dbus dconf xorg-server-xvfb lua qt6-declarative quickshell hyprland shellcheck staticcheck
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - name: Formato, vet y pruebas
         working-directory: installer
