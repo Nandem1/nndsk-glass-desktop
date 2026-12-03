@@ -281,8 +281,9 @@ func (m *Model) installAll() (tea.Model, tea.Cmd) {
 				in := m.in
 				return background(func() (string, error) {
 					in.Progress.Phase("Instalando el login en " + installer.GreeterDir)
-					if output, err := in.LoginCommand(true).CombinedOutput(); err != nil {
-						in.Out.Write(output)
+					output, err := in.LoginCommand(true).CombinedOutput()
+					in.Out.Write(output)
+					if err != nil {
 						return "", fmt.Errorf("%s: %w", strings.TrimSpace(string(output)), err)
 					}
 					return "", nil
