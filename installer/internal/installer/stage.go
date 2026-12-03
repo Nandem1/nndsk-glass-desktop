@@ -8,11 +8,11 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
-	"sort"
 	"strings"
 	"syscall"
 )
@@ -251,13 +251,8 @@ func ReadManifestFile(backup string) (*Manifest, error) {
 }
 
 func (m *Manifest) settingChanges() []SettingChange {
-	keys := make([]string, 0, len(m.Settings))
-	for key := range m.Settings {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	changes := make([]SettingChange, 0, len(keys))
-	for _, key := range keys {
+	changes := make([]SettingChange, 0, len(m.Settings))
+	for _, key := range slices.Sorted(maps.Keys(m.Settings)) {
 		changes = append(changes, m.Settings[key])
 	}
 	return changes
@@ -265,11 +260,7 @@ func (m *Manifest) settingChanges() []SettingChange {
 
 func (in *Installer) restoreFiles(backup string, original map[string]*Snapshot, createdDirs []string) error {
 	files := filepath.Join(backup, "files")
-	names := make([]string, 0, len(original))
-	for name := range original {
-		names = append(names, name)
-	}
-	sort.Strings(names)
+	names := slices.Sorted(maps.Keys(original))
 	if err := VerifyParents(files, names); err != nil {
 		return err
 	}
@@ -287,7 +278,7 @@ func (in *Installer) restoreFiles(backup string, original map[string]*Snapshot, 
 		target := filepath.Join(in.Destination, name)
 		previous := original[name]
 		if previous == nil {
-			if err := os.Remove(target); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			if err := removeFile(target); err != nil {
 				return err
 			}
 			continue
@@ -409,7 +400,7 @@ func (in *Installer) touched(stage *Stage) (paths, directories []string, err err
 		}
 	}
 	if len(overlap) > 0 {
-		sort.Strings(overlap)
+		slices.Sort(overlap)
 		return nil, nil, fmt.Errorf("Chezmoi y nndsk no pueden gestionar el mismo archivo: %s", strings.Join(overlap, ", "))
 	}
 	paths = append(paths, own...)
@@ -494,7 +485,7 @@ func (in *Installer) writeStage(ctx context.Context, stage *Stage) error {
 		}
 		path := filepath.Join(in.Destination, change.Path)
 		if change.Remove {
-			if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			if err := removeFile(path); err != nil {
 				return err
 			}
 			continue
@@ -607,15 +598,13 @@ func (in *Installer) Restore(backup string, manifest *Manifest) (failure error) 
 	if !interrupted {
 		applied = *manifest.Applied
 	}
-	names := make([]string, 0, len(original))
-	for name := range original {
+	names := slices.Sorted(maps.Keys(original))
+	for _, name := range names {
 		if _, ok := applied[name]; !ok && !interrupted {
 			return fmt.Errorf("El respaldo está incompleto: %s", name)
 		}
-		names = append(names, name)
 	}
-	sort.Strings(names)
-	if err := VerifyParents(in.Destination, append(append([]string{}, names...), manifest.CreatedDirs...)); err != nil {
+	if err := VerifyParents(in.Destination, slices.Concat(names, manifest.CreatedDirs)); err != nil {
 		return err
 	}
 	var changed []string

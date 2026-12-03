@@ -239,7 +239,7 @@ func InstallGreeterFiles(dir, repo, name string, files map[string][]byte) error 
 		target := filepath.Join(dir, entry.file)
 		data, ok := files[entry.file]
 		if !ok {
-			if err := os.Remove(target); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			if err := removeFile(target); err != nil {
 				return err
 			}
 			continue

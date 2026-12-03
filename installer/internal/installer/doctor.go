@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -87,7 +88,7 @@ func (in *Installer) Doctor() []Check {
 	}
 
 	var stopped []string
-	units := append(append([]string{}, SessionUnits...), ProfileUnits...)
+	units := slices.Concat(SessionUnits, ProfileUnits)
 	running := 0
 	for _, unit := range units {
 		if unitActive(unit) {

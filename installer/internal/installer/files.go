@@ -152,6 +152,14 @@ func CopyEntry(source, destination string) error {
 	return os.Rename(staged, destination)
 }
 
+// removeFile borra un archivo; que ya no exista no es un error.
+func removeFile(path string) error {
+	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return nil
+}
+
 // WriteText reemplaza un archivo de forma atómica conservando su modo.
 func WriteText(path, text string) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
