@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -36,10 +37,10 @@ type Updater struct {
 	Base      string                 // carpeta con los archivos del Release
 	Resolve   func() (string, error) // si está, da Base de la última versión
 	Client    *http.Client
-	Inspect   func(path string) string // versión dentro de un paquete, "" si no se sabe
-	Installed func() string            // versión instalada del paquete, "" si no lo está
-	Compare   func(a, b string) int    // como vercmp: <0 si a es anterior a b
-	Install   func(path string) error  // instala el paquete descargado
+	Inspect   func(path string) string       // versión dentro de un paquete, "" si no se sabe
+	Installed func() string                  // versión instalada del paquete, "" si no lo está
+	Compare   func(a, b string) (int, error) // como vercmp: <0 si a es anterior a b
+	Install   func(path string) error        // instala el paquete descargado
 	Out       io.Writer
 
 	latest string // versión anunciada por el Release elegido
@@ -128,14 +129,12 @@ func installedFull(pkg string) string {
 	return ""
 }
 
-func vercmp(a, b string) int {
+func vercmp(a, b string) (int, error) {
 	output, err := exec.Command("vercmp", a, b).Output()
 	if err != nil {
-		return 0
+		return 0, fmt.Errorf("no se pudieron comparar las versiones %s y %s: %w", a, b, err)
 	}
-	var result int
-	fmt.Sscan(strings.TrimSpace(string(output)), &result)
-	return result
+	return strconv.Atoi(strings.TrimSpace(string(output)))
 }
 
 // get pide un archivo del Release; el llamador cierra la respuesta.
@@ -280,7 +279,8 @@ func (u *Updater) Check() (current, latest string, newer bool, err error) {
 	if latest, err = u.Latest(); err != nil {
 		return current, "", false, err
 	}
-	return current, latest, u.Compare(current, latest) < 0, nil
+	order, err := u.Compare(current, latest)
+	return current, latest, err == nil && order < 0, err
 }
 
 // Update, en modo texto: instala la última versión si es más nueva. Devuelve

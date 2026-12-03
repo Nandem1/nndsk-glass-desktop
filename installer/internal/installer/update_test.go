@@ -39,8 +39,8 @@ func testUpdater(server *httptest.Server, installed string, installs *[]string) 
 		Base:      server.URL + "/",
 		Client:    server.Client(),
 		Installed: func() string { return installed },
-		Compare: func(a, b string) int { // basta para estas versiones
-			return strings.Compare(a, b)
+		Compare: func(a, b string) (int, error) { // basta para estas versiones
+			return strings.Compare(a, b), nil
 		},
 		Install: func(path string) error {
 			data, _ := os.ReadFile(path)
@@ -108,5 +108,16 @@ func TestUpdateUsesResolvedRelease(t *testing.T) {
 	updater.Resolve = func() (string, error) { return server.URL + "/", nil }
 	if updated, err := updater.Update(); err != nil || !updated || len(installs) != 1 {
 		t.Fatalf("updated=%v err=%v installs=%q", updated, err, installs)
+	}
+}
+
+// Si no se puede comparar, no dice que está al día.
+func TestUpdateFailsWithoutVercmp(t *testing.T) {
+	t.Setenv("PATH", t.TempDir())
+	var installs []string
+	updater := testUpdater(fakeRelease(t, "1.1.r0.gabc1234", []byte("x"), ""), "1.0.r2.g677f48a-1", &installs)
+	updater.Compare = vercmp
+	if _, err := updater.Update(); err == nil || strings.Contains(updater.Out.(*bytes.Buffer).String(), "al día") {
+		t.Errorf("err=%v salida=%q", err, updater.Out)
 	}
 }
