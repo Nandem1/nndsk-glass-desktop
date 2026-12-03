@@ -177,6 +177,11 @@ func writeAtomic(target string, data []byte, mode os.FileMode) error {
 		temporary.Close()
 		return err
 	}
+	// En disco antes de renombrar: un apagón no deja el archivo vacío.
+	if err := temporary.Sync(); err != nil {
+		temporary.Close()
+		return err
+	}
 	if err := temporary.Close(); err != nil {
 		return err
 	}
