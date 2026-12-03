@@ -134,3 +134,12 @@ Probado en Hyprland anidado con una página blanca con texto detrás: centro (do
 - `OutsideClose`, `FocusedScreen` y `CloseButton` reúnen código que estaba copiado en varios paneles; `Theme` da nombre a los radios compartidos.
 - `minimal-glass.lua` tiene la única lista de capas de vidrio, para el desenfoque Kawase y para HyprGlass. Reemplaza tres módulos, que el instalador retira.
 - Sin cambio visual: las llamadas a Hyprland y las imágenes de los paneles renderizados sin pantalla coinciden con las de v1.37.
+
+## Mantenimiento tras la auditoría
+
+- **Instalador.** Al salir de la interfaz, las señales se siguen capturando mientras se deshace la etapa. Antes un tercer Ctrl+C o cerrar la terminal la dejaba a medias.
+- **Login.** El shell se intercambia de forma atómica (`RENAME_EXCHANGE`). `--restore-login` devuelve la configuración de greetd anterior al último `--setup-login` y se puede repetir. Una imagen de más de 32 MiB se omite con un aviso en vez de impedir la sincronización. Los archivos se escriben a disco antes de renombrarlos.
+- **Actualización.** Si `vercmp` falla se dice, en vez de anunciar que está al día.
+- **Shell.** Un aviso expira aunque lleguen otros: con un array como modelo se recreaban todas las tarjetas. Un bloqueo rechazado ya no queda como bloqueado, lo que impedía volver a bloquear; el caso se simula en `tests/shell-load` y no se probó en un Hyprland real.
+- **Publicación.** Solo el trabajo que publica el Release tiene permiso de escritura, y no compila nada. Sin probar hasta la próxima etiqueta.
+- Se quitó `NNDSK_OPAQUE_LAUNCHER`, que nadie usaba.
