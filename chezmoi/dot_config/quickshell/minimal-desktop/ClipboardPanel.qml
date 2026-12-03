@@ -22,9 +22,7 @@ PanelWindow {
             close()
             return
         }
-        const destination = requestedScreen
-                         ?? Quickshell.screens.find(candidate => Hyprland.monitorFor(candidate)?.focused)
-                         ?? Quickshell.screens[0]
+        const destination = requestedScreen ?? FocusedScreen.find()
         if (!destination)
             return
         screen = destination
@@ -178,7 +176,7 @@ PanelWindow {
                 required property var modelData
                 width: content.width
                 height: 34
-                radius: 8
+                radius: panel.palette.rowRadius
                 color: index === panel.selectedIndex ? panel.palette.stroke : "transparent"
                 Accessible.name: modelData.text
                 Accessible.role: Accessible.ListItem

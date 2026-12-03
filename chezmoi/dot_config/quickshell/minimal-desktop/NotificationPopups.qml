@@ -1,6 +1,5 @@
 import QtQuick
 import Quickshell
-import Quickshell.Hyprland
 import Quickshell.Services.Notifications
 import Quickshell.Wayland
 
@@ -20,8 +19,7 @@ PanelWindow {
         keepOnReload: false
         onNotification: notification => {
             if (!popups.visible)
-                popups.screen = Quickshell.screens.find(candidate => Hyprland.monitorFor(candidate)?.focused)
-                              ?? Quickshell.screens[0] ?? null
+                popups.screen = FocusedScreen.find()
             notification.tracked = true
             popups.history.add(notification)
         }

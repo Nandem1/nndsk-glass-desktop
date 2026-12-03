@@ -9,6 +9,7 @@ mkdir -p "$work/bin" "$work/home/.local/lib/nndsk"
 printf '#!/bin/sh\n[ "${FAKE_PACMAN:-}" = none ] && exit 1\necho "hyprland ${FAKE_PACMAN:-0.57.2-2.1}"\n' > "$work/bin/pacman"
 chmod +x "$work/bin/pacman"
 cat > "$work/run.lua" <<LUA
+package.path = "$repo/chezmoi/dot_config/hypr/?.lua;" .. package.path
 local loaded = false
 hl = setmetatable({ plugin = { load = function() loaded = true end } },
                   { __index = function() return function() end end })

@@ -1,6 +1,5 @@
 import QtQuick
 import Quickshell
-import Quickshell.Hyprland
 import Quickshell.Wayland
 
 PanelWindow {
@@ -12,8 +11,7 @@ PanelWindow {
     property bool muted: false
 
     function reveal(reading) {
-        const destination = Quickshell.screens.find(candidate => Hyprland.monitorFor(candidate)?.focused)
-                         ?? Quickshell.screens[0]
+        const destination = FocusedScreen.find()
         if (!destination)
             return
         if (visible && screen !== destination)

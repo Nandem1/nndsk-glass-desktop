@@ -1,6 +1,5 @@
 import QtQuick
 import Quickshell
-import Quickshell.Hyprland
 import Quickshell.Wayland
 
 // Centro de notificaciones al estilo de macOS: sin panel de fondo, un título
@@ -20,9 +19,7 @@ PanelWindow {
             close()
             return
         }
-        const destination = requestedScreen
-                         ?? Quickshell.screens.find(candidate => Hyprland.monitorFor(candidate)?.focused)
-                         ?? Quickshell.screens[0]
+        const destination = requestedScreen ?? FocusedScreen.find()
         if (!destination)
             return
         screen = destination
@@ -49,64 +46,13 @@ PanelWindow {
     WlrLayershell.namespace: "minimal-desktop-notification-center"
     WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
-    // El cierre al pulsar fuera se arma un poco después de abrir: si se abre con
-    // un clic en la barra, el puntero aún está fuera del panel y Hyprland lo
-    // cerraría al instante.
-    property bool grabArmed: false
-    onVisibleChanged: {
-        grabArmed = false
-        if (visible)
-            armGrab.restart()
-    }
-    Timer {
-        id: armGrab
-        interval: 250
-        onTriggered: center.grabArmed = center.visible
-    }
-
     NotificationScrim {
         palette: center.palette
         screen: center.screen
         visible: center.visible
     }
 
-    HyprlandFocusGrab {
-        windows: [center]
-        active: center.visible && center.grabArmed
-        onCleared: center.close()
-    }
-
-    // Botón circular de vidrio con una ×, como el de macOS.
-    component CloseButton: Rectangle {
-        id: button
-        signal clicked()
-        width: 24
-        height: 24
-        radius: 12
-        color: hover.hovered ? center.palette.glass : center.palette.controlGlass
-        border.width: 1
-        border.color: center.palette.glassEdge
-        Accessible.role: Accessible.Button
-
-        Canvas {
-            anchors.centerIn: parent
-            width: 8
-            height: 8
-            onPaint: {
-                const ctx = getContext("2d")
-                ctx.clearRect(0, 0, width, height)
-                ctx.strokeStyle = center.palette.textPrimary
-                ctx.lineWidth = 1.4
-                ctx.lineCap = "round"
-                ctx.beginPath()
-                ctx.moveTo(0.7, 0.7); ctx.lineTo(7.3, 7.3)
-                ctx.moveTo(7.3, 0.7); ctx.lineTo(0.7, 7.3)
-                ctx.stroke()
-            }
-        }
-        HoverHandler { id: hover }
-        TapHandler { onTapped: button.clicked() }
-    }
+    OutsideClose { panel: center }
 
     Flickable {
         anchors.fill: parent
@@ -146,6 +92,7 @@ PanelWindow {
                     styleColor: center.palette.glassInnerEdge
                 }
                 CloseButton {
+                    palette: center.palette
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
                     visible: center.history.entries.length > 0
@@ -220,6 +167,7 @@ PanelWindow {
                                 TapHandler { onTapped: center.expandedApp = "" }
                             }
                             CloseButton {
+                                palette: center.palette
                                 Accessible.name: qsTr("Borrar las notificaciones de %1").arg(group.modelData.appName)
                                 onClicked: {
                                     center.history.removeApp(group.modelData.appName)

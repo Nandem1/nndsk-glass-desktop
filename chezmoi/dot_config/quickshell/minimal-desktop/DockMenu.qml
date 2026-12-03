@@ -1,6 +1,5 @@
 import QtQuick
 import Quickshell
-import Quickshell.Hyprland
 import Quickshell.Wayland
 
 // Menú contextual del Dock, como en macOS: ventanas abiertas de la app,
@@ -53,19 +52,6 @@ PanelWindow {
         return list
     }
 
-    // El cierre al pulsar fuera se arma un poco después de abrir (se abre con un clic).
-    property bool grabArmed: false
-    onVisibleChanged: {
-        grabArmed = false
-        if (visible)
-            armGrab.restart()
-    }
-    Timer {
-        id: armGrab
-        interval: 250
-        onTriggered: menu.grabArmed = menu.visible
-    }
-
     // La acción va tras cerrar el menú: con el teclado tomado, Hyprland devolvería el foco.
     property var pendingRun: null
     Timer {
@@ -79,11 +65,7 @@ PanelWindow {
         }
     }
 
-    HyprlandFocusGrab {
-        windows: [menu]
-        active: menu.visible && menu.grabArmed
-        onCleared: menu.close()
-    }
+    OutsideClose { panel: menu }
 
     visible: false
     color: "transparent"
@@ -100,7 +82,7 @@ PanelWindow {
 
     GlassSurface {
         palette: menu.palette
-        radius: 14
+        radius: menu.palette.menuRadius
     }
 
     Column {
@@ -148,7 +130,7 @@ PanelWindow {
                 Rectangle {
                     visible: !row.modelData.separator
                     anchors.fill: parent
-                    radius: 8
+                    radius: menu.palette.rowRadius
                     color: hover.hovered ? menu.palette.stroke : "transparent"
                     Accessible.role: Accessible.MenuItem
                     Accessible.name: label.text

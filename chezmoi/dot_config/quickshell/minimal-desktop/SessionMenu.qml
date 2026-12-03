@@ -1,6 +1,5 @@
 import QtQuick
 import Quickshell
-import Quickshell.Hyprland
 import Quickshell.Wayland
 
 // Menú de sesión bajo el extremo derecho de la barra, al estilo del menú Apple.
@@ -26,9 +25,7 @@ PanelWindow {
             close()
             return
         }
-        const destination = requestedScreen
-                         ?? Quickshell.screens.find(candidate => Hyprland.monitorFor(candidate)?.focused)
-                         ?? Quickshell.screens[0]
+        const destination = requestedScreen ?? FocusedScreen.find()
         if (!destination)
             return
         screen = destination
@@ -78,30 +75,11 @@ PanelWindow {
     WlrLayershell.namespace: "minimal-desktop-session"
     WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
-    // El cierre al pulsar fuera se arma un poco después de abrir: si se abre con
-    // un clic en la barra, el puntero aún está fuera del panel y Hyprland lo
-    // cerraría al instante.
-    property bool grabArmed: false
-    onVisibleChanged: {
-        grabArmed = false
-        if (visible)
-            armGrab.restart()
-    }
-    Timer {
-        id: armGrab
-        interval: 250
-        onTriggered: menu.grabArmed = menu.visible
-    }
-
-    HyprlandFocusGrab {
-        windows: [menu]
-        active: menu.visible && menu.grabArmed
-        onCleared: menu.close()
-    }
+    OutsideClose { panel: menu }
 
     GlassSurface {
         palette: menu.palette
-        radius: 14
+        radius: menu.palette.menuRadius
     }
 
     Column {
@@ -134,7 +112,7 @@ PanelWindow {
 
                 width: list.width
                 height: 32
-                radius: 8
+                radius: menu.palette.rowRadius
                 color: index === menu.selectedIndex ? menu.palette.stroke : "transparent"
                 Accessible.role: Accessible.MenuItem
                 Accessible.name: label.text

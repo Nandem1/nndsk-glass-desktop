@@ -8,12 +8,14 @@ QtObject {
     readonly property color barForeground: lightBar ? "{{ .graphite.colors.darkText }}" : textPrimary
     readonly property color controlGlass: Qt.alpha(surface, {{ .graphite.glass.controlOpacity }})
     readonly property color scrim: Qt.alpha("{{ .graphite.colors.shadow }}", {{ .graphite.glass.scrimOpacity }})
-    readonly property color glassReflection: Qt.alpha(textPrimary, {{ .graphite.glass.reflectionOpacity }})
     readonly property color glassInnerEdge: Qt.alpha("{{ .graphite.colors.shadow }}", {{ .graphite.glass.reflectionOpacity }})
     readonly property color strongGlassEdge: Qt.alpha(textPrimary, {{ .graphite.glass.strongEdgeOpacity }})
     readonly property color glassEdge: Qt.alpha(textPrimary, {{ .graphite.glass.edgeOpacity }})
     readonly property color stroke: "{{ .graphite.colors.border }}"
     readonly property int launcherRadius: {{ .graphite.geometry.launcherRadius }}
+    readonly property int cardRadius: 20   // tarjetas y Dock
+    readonly property int menuRadius: 14   // menús desplegables
+    readonly property int rowRadius: 8     // filas resaltadas dentro de un panel
     readonly property color textPrimary: "{{ .graphite.colors.text }}"
     readonly property color textSecondary: "{{ .graphite.colors.glassMutedText }}"
     readonly property color accent: "{{ .graphite.colors.accent }}"

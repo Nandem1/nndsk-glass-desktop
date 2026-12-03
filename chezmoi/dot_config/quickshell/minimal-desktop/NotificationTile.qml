@@ -44,7 +44,7 @@ Item {
 
         GlassSurface {
             palette: tile.palette
-            radius: 20
+            radius: tile.palette.cardRadius
         }
 
         HoverHandler { id: hover }
@@ -150,37 +150,14 @@ Item {
         }
 
         // × de vidrio en la esquina superior izquierda, visible al pasar el puntero.
-        Rectangle {
-            opacity: tile.hovered || closeHover.hovered ? 1 : 0
+        CloseButton {
+            palette: tile.palette
+            opacity: tile.hovered || hovered ? 1 : 0
             x: -8
             y: -8
             width: 22
-            height: 22
-            radius: 11
-            color: closeHover.hovered ? tile.palette.glass : tile.palette.controlGlass
-            border.width: 1
-            border.color: tile.palette.glassEdge
-            Accessible.role: Accessible.Button
             Accessible.name: qsTr("Cerrar notificación")
-
-            Canvas {
-                anchors.centerIn: parent
-                width: 8
-                height: 8
-                onPaint: {
-                    const ctx = getContext("2d")
-                    ctx.clearRect(0, 0, width, height)
-                    ctx.strokeStyle = tile.palette.textPrimary
-                    ctx.lineWidth = 1.4
-                    ctx.lineCap = "round"
-                    ctx.beginPath()
-                    ctx.moveTo(0.7, 0.7); ctx.lineTo(7.3, 7.3)
-                    ctx.moveTo(7.3, 0.7); ctx.lineTo(0.7, 7.3)
-                    ctx.stroke()
-                }
-            }
-            HoverHandler { id: closeHover }
-            TapHandler { onTapped: tile.closeRequested() }
+            onClicked: tile.closeRequested()
         }
     }
 }

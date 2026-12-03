@@ -12,7 +12,7 @@ Item {
 
     GlassSurface {
         palette: card.palette
-        radius: 20
+        radius: card.palette.cardRadius
     }
 
     WheelHandler {

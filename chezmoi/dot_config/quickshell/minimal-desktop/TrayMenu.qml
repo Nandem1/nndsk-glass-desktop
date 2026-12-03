@@ -1,6 +1,5 @@
 import QtQuick
 import Quickshell
-import Quickshell.Hyprland
 import Quickshell.Wayland
 
 // Menú de vidrio para los iconos de la bandeja (Steam, Discord…), dibujado por
@@ -74,30 +73,11 @@ PanelWindow {
     WlrLayershell.namespace: "minimal-desktop-traymenu"
     WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
-    // El cierre al pulsar fuera se arma un poco después de abrir: si se abre con
-    // un clic en la barra, el puntero aún está fuera del panel y Hyprland lo
-    // cerraría al instante.
-    property bool grabArmed: false
-    onVisibleChanged: {
-        grabArmed = false
-        if (visible)
-            armGrab.restart()
-    }
-    Timer {
-        id: armGrab
-        interval: 250
-        onTriggered: trayMenu.grabArmed = trayMenu.visible
-    }
-
-    HyprlandFocusGrab {
-        windows: [trayMenu]
-        active: trayMenu.visible && trayMenu.grabArmed
-        onCleared: trayMenu.close()
-    }
+    OutsideClose { panel: trayMenu }
 
     GlassSurface {
         palette: trayMenu.palette
-        radius: 14
+        radius: trayMenu.palette.menuRadius
     }
 
     Column {
@@ -118,7 +98,7 @@ PanelWindow {
             visible: trayMenu.stack.length > 1
             width: parent.width
             height: 28
-            radius: 8
+            radius: trayMenu.palette.rowRadius
             color: backHover.hovered ? trayMenu.palette.stroke : "transparent"
             Text {
                 anchors.left: parent.left
@@ -154,7 +134,7 @@ PanelWindow {
                 Rectangle {
                     visible: !row.modelData.isSeparator
                     anchors.fill: parent
-                    radius: 8
+                    radius: trayMenu.palette.rowRadius
                     color: hover.hovered && row.modelData.enabled ? trayMenu.palette.stroke : "transparent"
                     opacity: row.modelData.enabled ? 1 : 0.45
                     Accessible.role: Accessible.MenuItem

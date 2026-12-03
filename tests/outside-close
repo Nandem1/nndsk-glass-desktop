@@ -1,0 +1,52 @@
+#!/bin/sh
+# Prueba OutsideClose.qml sin compositor, con un HyprlandFocusGrab de mentira: se
+# arma un momento después de abrir, se desarma al cerrar y cierra al pulsar fuera.
+set -u
+repo=$(cd "$(dirname "$0")/.." && pwd)
+work=$(mktemp -d -t nndsk-outside.XXXXXX)
+trap 'rm -rf "$work"' EXIT
+grep -v '^import Quickshell' "$repo/chezmoi/dot_config/quickshell/minimal-desktop/OutsideClose.qml" > "$work/OutsideClose.qml"
+cat > "$work/HyprlandFocusGrab.qml" <<'QML'
+import QtQuick
+QtObject { property list<QtObject> windows; property bool active; signal cleared() }
+QML
+cat > "$work/test.qml" <<'QML'
+import QtQuick
+Item {
+    id: root
+    property int failures: 0
+    function check(name, ok) { console.log((ok ? "ok   " : "FALLA ") + name); if (!ok) failures++ }
+    Item {
+        id: panel
+        visible: false
+        function close() { visible = false }
+    }
+    OutsideClose { id: grab; panel: panel }
+    component At: Timer { running: true }
+    Component.onCompleted: {
+        check("cerrado: sin armar", !grab.active)
+        panel.visible = true
+        check("recién abierto: sin armar", !grab.active)
+    }
+    At { interval: 100; onTriggered: root.check("a los 100 ms: sin armar", !grab.active) }
+    At { interval: 500; onTriggered: {
+        root.check("después: armado", grab.active && grab.windows.length === 1)
+        grab.cleared()
+        root.check("pulsar fuera cierra y desarma", !panel.visible && !grab.active)
+        panel.visible = true
+        root.check("al reabrir empieza sin armar", !grab.active)
+        panel.visible = false
+    } }
+    At { interval: 900; onTriggered: {
+        root.check("abrir y cerrar rápido no lo arma", !grab.active && !grab.armed)
+        Qt.exit(root.failures ? 1 : 0)
+    } }
+}
+QML
+qml=$(command -v qml6 || command -v qml || echo /usr/lib/qt6/bin/qml)
+if QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_FORCE_STDERR_LOGGING=1 timeout 20 "$qml" "$work/test.qml" 2>&1 | tee "$work/log" | sed 's/^qml: //'
+    grep -q "abrir y cerrar" "$work/log" && ! grep -qE "FALLA|Error|error" "$work/log"; then
+    echo "outside-close: todo correcto"
+else
+    echo "outside-close: fallos"; exit 1
+fi

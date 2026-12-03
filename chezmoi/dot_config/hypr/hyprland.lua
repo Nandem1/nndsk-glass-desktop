@@ -22,9 +22,7 @@ require("config.minimal-shell-binds")
 require("config.minimal-screenshots")
 
 -- Capas del shell con vidrio (Kawase y, si está instalado, HyprGlass)
-require("config.minimal-launcher")
-require("config.minimal-volume")
-require("config.minimal-notifications")
+require("config.minimal-glass")
 require("config.minimal-hyprglass")
 
 -- Reglas de ventanas y espacios

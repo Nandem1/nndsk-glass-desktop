@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import Quickshell
-import Quickshell.Hyprland
 import Quickshell.Networking
 import Quickshell.Services.Pipewire
 import Quickshell.Wayland
@@ -23,9 +22,7 @@ PanelWindow {
             close()
             return
         }
-        const destination = requestedScreen
-                         ?? Quickshell.screens.find(candidate => Hyprland.monitorFor(candidate)?.focused)
-                         ?? Quickshell.screens[0]
+        const destination = requestedScreen ?? FocusedScreen.find()
         if (!destination)
             return
         screen = destination
@@ -58,26 +55,7 @@ PanelWindow {
     WlrLayershell.namespace: "minimal-desktop-control"
     WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
-    // El cierre al pulsar fuera se arma un poco después de abrir: si se abre con
-    // un clic en la barra, el puntero aún está fuera del panel y Hyprland lo
-    // cerraría al instante.
-    property bool grabArmed: false
-    onVisibleChanged: {
-        grabArmed = false
-        if (visible)
-            armGrab.restart()
-    }
-    Timer {
-        id: armGrab
-        interval: 250
-        onTriggered: center.grabArmed = center.visible
-    }
-
-    HyprlandFocusGrab {
-        windows: [center]
-        active: center.visible && center.grabArmed
-        onCleared: center.close()
-    }
+    OutsideClose { panel: center }
 
     GlassSurface {
         palette: center.palette
@@ -205,7 +183,7 @@ PanelWindow {
                 y: slider.topPadding + slider.availableHeight / 2 - height / 2
                 width: 16
                 height: 16
-                radius: 8
+                radius: center.palette.rowRadius
                 color: center.palette.textPrimary
             }
         }
@@ -230,7 +208,7 @@ PanelWindow {
                 readonly property bool active: modelData === list.current
                 width: list.width
                 height: 30
-                radius: 8
+                radius: center.palette.rowRadius
                 color: hover.hovered ? center.palette.stroke : "transparent"
                 Accessible.role: Accessible.RadioButton
                 Accessible.name: center.label(modelData)

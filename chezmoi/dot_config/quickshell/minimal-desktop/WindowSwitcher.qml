@@ -39,8 +39,7 @@ PanelWindow {
             return
         windows = list
         selectedIndex = list.length > 1 ? (step < 0 ? list.length - 1 : 1) : 0
-        screen = Quickshell.screens.find(candidate => Hyprland.monitorFor(candidate)?.focused)
-                 ?? Quickshell.screens[0]
+        screen = FocusedScreen.find()
         visible = true
         strip.forceActiveFocus()
     }

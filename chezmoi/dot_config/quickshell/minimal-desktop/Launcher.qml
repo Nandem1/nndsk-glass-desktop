@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Controls
 import Quickshell
-import Quickshell.Hyprland
 import Quickshell.Wayland
 
 PanelWindow {
@@ -21,9 +20,7 @@ PanelWindow {
             closeLauncher()
             return
         }
-        const destination = requestedScreen
-                         ?? Quickshell.screens.find(candidate => Hyprland.monitorFor(candidate)?.focused)
-                         ?? Quickshell.screens[0]
+        const destination = requestedScreen ?? FocusedScreen.find()
         if (!destination)
             return
         screen = destination
@@ -159,7 +156,7 @@ PanelWindow {
                 required property DesktopEntry modelData
                 width: content.width
                 height: 38
-                radius: 8
+                radius: launcher.palette.rowRadius
                 color: index === launcher.selectedIndex ? launcher.palette.stroke : "transparent"
                 Accessible.name: modelData.name
                 Accessible.role: Accessible.ListItem

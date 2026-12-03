@@ -109,7 +109,7 @@ PanelWindow {
 
     GlassSurface {
         palette: dock.palette
-        radius: 20
+        radius: dock.palette.cardRadius
         // Resalta el Dock mientras se arrastra una app sobre él.
         Rectangle {
             anchors.fill: parent

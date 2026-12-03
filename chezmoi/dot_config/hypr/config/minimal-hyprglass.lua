@@ -77,21 +77,7 @@ glass.preset("nndsk-glass", {
 })
 
 -- Each namespace uses the shape the shell already draws in QML.
-for _, namespace in ipairs({
-    "minimal-desktop-launcher",
-    "minimal-desktop-volume",
-    "minimal-desktop-notifications",
-    "minimal-desktop-session",
-    "minimal-desktop-clipboard",
-    "minimal-desktop-wallpapers",
-    "minimal-desktop-control",
-    "minimal-desktop-notification-center",
-    "minimal-desktop-switcher",
-    "minimal-desktop-traymenu",
-    "minimal-desktop-tooltip",
-    "minimal-desktop-dock",
-    "minimal-desktop-dockmenu",
-}) do
+for _, namespace in ipairs(require("config.minimal-glass")) do
     glass.layer(namespace, {
         preset = "nndsk-glass",
         mask_mode = "contour",

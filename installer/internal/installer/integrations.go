@@ -61,6 +61,9 @@ var ObsoleteFiles = []string{
 	".config/hypr/config/variables.lua",
 	".config/hypr/config/windowrules.lua",
 	".config/hypr/config/workspaces.lua",
+	".config/hypr/config/minimal-launcher.lua", // reunidos en minimal-glass.lua
+	".config/hypr/config/minimal-notifications.lua",
+	".config/hypr/config/minimal-volume.lua",
 	".config/gtk-3.0/noctalia.css",
 	".config/gtk-3.0/noctalia-extensions.css",
 	".config/gtk-4.0/noctalia.css",
