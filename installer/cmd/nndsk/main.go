@@ -144,11 +144,7 @@ func runUpdate() error {
 	if err != nil {
 		return err
 	}
-	stateRoot := os.Getenv("XDG_STATE_HOME")
-	if stateRoot == "" {
-		stateRoot = filepath.Join(home, ".local/state")
-	}
-	in := &installer.Installer{Home: home, Destination: home, StateDir: filepath.Join(stateRoot, "nndsk-install"),
+	in := &installer.Installer{Home: home, Destination: home, StateDir: filepath.Join(installer.StateRoot(home), "nndsk-install"),
 		Command: installer.SystemCommand, Out: os.Stdout, Err: os.Stderr}
 	updated, current, err := tui.RunUpdate(in, updater)
 	switch {
@@ -195,63 +191,155 @@ func runExeIcon(args []string) error {
 
 func run() error {
 	args := os.Args[1:]
-	if len(args) > 0 && (args[0] == "greeter-sync" || args[0] == "greeter-archive") {
-		return runGreeter(args)
+	command := ""
+	if len(args) > 0 {
+		command = args[0]
 	}
-	if len(args) > 0 && (args[0] == "--version" || args[0] == "-version" || args[0] == "version") {
+	switch command {
+	case "greeter-sync", "greeter-archive":
+		return runGreeter(args)
+	case "--version", "-version", "version":
 		fmt.Println("nndsk", currentVersion())
 		return nil
-	}
-	if len(args) > 0 && args[0] == "update" {
+	case "update":
 		return runUpdate()
-	}
-	if len(args) > 0 && args[0] == "exe-icon" {
+	case "exe-icon":
 		// Icono de un programa de Wine (lo usa el Dock): imprime la ruta del PNG.
 		return runExeIcon(args[1:])
+	case "tray":
+		return runTray()
 	}
-	if len(args) > 0 && args[0] == "tray" {
-		// La bandeja de X11 (Wine, apps antiguas) en la barra; la arranca el
-		// servicio de usuario nndsk-tray.
-		err := tray.Run(os.Stdout)
-		if errors.Is(err, tray.ErrTrayTaken) {
-			fmt.Println(err.Error() + ": no se reemplaza.")
-			return nil
-		}
+	options, err := parseOptions(args)
+	if errors.Is(err, flag.ErrHelp) {
+		return nil
+	}
+	if err != nil {
 		return err
 	}
-	doctor := len(args) > 0 && args[0] == "doctor"
-	if doctor {
-		args = args[1:]
+	return runProfile(options)
+}
+
+// runTray es la bandeja de X11 (Wine, apps antiguas) en la barra; la arranca el
+// servicio de usuario nndsk-tray.
+func runTray() error {
+	err := tray.Run(os.Stdout)
+	if errors.Is(err, tray.ErrTrayTaken) {
+		fmt.Println(err.Error() + ": no se reemplaza.")
+		return nil
+	}
+	return err
+}
+
+// options es lo que se pide en la línea de órdenes: como mucho una acción.
+type options struct {
+	doctor, preview, apply, previewSession, activate bool
+	setupLogin, restoreLogin, ifPending              bool
+	restore, destination                             string
+	action                                           bool // se pidió alguna
+}
+
+func parseOptions(args []string) (options, error) {
+	var o options
+	if len(args) > 0 && args[0] == "doctor" {
+		o.doctor, args = true, args[1:]
 	}
 	flags := flag.NewFlagSet("nndsk", flag.ContinueOnError)
-	preview := flags.Bool("preview", false, "mostrar paquetes, diff y preferencias")
-	apply := flags.Bool("apply", false, "aplicar archivos y preferencias del perfil")
-	previewSession := flags.Bool("preview-session", false, "mostrar el cambio de sesión")
-	activate := flags.Bool("activate", false, "habilitar las unidades de la sesión del perfil")
-	restore := flags.String("restore", "", "restaurar un respaldo de --apply o --activate")
-	destinationFlag := flags.String("destination", "", "aplicar sobre otro directorio")
-	setupLogin := flags.Bool("setup-login", false, "instalar el login del perfil (pide sudo)")
-	restoreLogin := flags.Bool("restore-login", false, "volver al login anterior de greetd (pide sudo)")
-	ifPending := flags.Bool("if-pending", false, "abrir la interfaz solo si hay algo pendiente (lo usa nndsk update)")
+	flags.BoolVar(&o.preview, "preview", false, "mostrar paquetes, diff y preferencias")
+	flags.BoolVar(&o.apply, "apply", false, "aplicar archivos y preferencias del perfil")
+	flags.BoolVar(&o.previewSession, "preview-session", false, "mostrar el cambio de sesión")
+	flags.BoolVar(&o.activate, "activate", false, "habilitar las unidades de la sesión del perfil")
+	flags.StringVar(&o.restore, "restore", "", "restaurar un respaldo de --apply o --activate")
+	flags.StringVar(&o.destination, "destination", "", "aplicar sobre otro directorio")
+	flags.BoolVar(&o.setupLogin, "setup-login", false, "instalar el login del perfil (pide sudo)")
+	flags.BoolVar(&o.restoreLogin, "restore-login", false, "volver al login anterior de greetd (pide sudo)")
+	flags.BoolVar(&o.ifPending, "if-pending", false, "abrir la interfaz solo si hay algo pendiente (lo usa nndsk update)")
 	if err := flags.Parse(args); err != nil {
-		if errors.Is(err, flag.ErrHelp) {
-			return nil
-		}
-		return err
+		return o, err
 	}
-	modes := 0
-	for _, set := range []bool{*preview, *apply, *previewSession, *activate, *restore != "", *setupLogin, *restoreLogin} {
+	actions := 0
+	for _, set := range []bool{o.preview, o.apply, o.previewSession, o.activate, o.restore != "", o.setupLogin, o.restoreLogin} {
 		if set {
-			modes++
+			actions++
 		}
 	}
-	if modes > 1 {
-		return errors.New("elige una sola acción")
+	if actions > 1 {
+		return o, errors.New("elige una sola acción")
 	}
+	o.action = actions == 1
+	if o.doctor && o.action {
+		return o, errors.New("doctor no admite otras acciones")
+	}
+	return o, nil
+}
+
+// readBackup lee el respaldo pedido con --restore (nil si no se pidió).
+func readBackup(path string) (string, *installer.Manifest, error) {
+	if path == "" {
+		return "", nil, nil
+	}
+	backup, err := realPath(path)
+	if err != nil {
+		return "", nil, err
+	}
+	manifest, err := installer.ReadManifestFile(backup)
+	return backup, manifest, err
+}
+
+func realPath(path string) (string, error) {
+	absolute, err := filepath.Abs(path)
+	if err != nil {
+		return "", err
+	}
+	return filepath.EvalSymlinks(absolute)
+}
+
+// chooseDestination: el pedido, el del respaldo o la carpeta personal.
+func chooseDestination(requested, home string, manifest *installer.Manifest) (string, error) {
+	target := requested
+	if target == "" && manifest != nil {
+		target = manifest.Destination
+	}
+	if target == "" {
+		target = home
+	}
+	destination, err := realPath(target)
+	if err != nil {
+		return "", err
+	}
+	if info, err := os.Stat(destination); err != nil || !info.IsDir() {
+		return "", fmt.Errorf("El destino debe ser un directorio: %s", destination)
+	}
+	if manifest != nil && destination != manifest.Destination {
+		return "", errors.New("El respaldo pertenece a otro destino.")
+	}
+	return destination, nil
+}
+
+// checkTools: en un equipo nuevo faltan chezmoi y dconf. La interfaz abre igual,
+// porque "Instalar todo" los instala antes de aplicar el perfil.
+func checkTools(repo, home string, interactive, restoring bool) error {
+	for _, tool := range []string{"dconf", "dbus-run-session"} {
+		if _, err := exec.LookPath(tool); err != nil && !interactive {
+			return fmt.Errorf("Las preferencias del perfil requieren %s.", tool)
+		}
+	}
+	if restoring {
+		return nil
+	}
+	if _, err := exec.LookPath("pacman"); err != nil {
+		return errors.New("El perfil requiere pacman para consultar los paquetes de CachyOS.")
+	}
+	if _, err := exec.LookPath("chezmoi"); err != nil && !interactive {
+		installer.CheckStatus(repo, home).Print(os.Stdout)
+		return errors.New("La revisión y aplicación de archivos requieren chezmoi.")
+	}
+	return nil
+}
+
+func runProfile(o options) error {
 	if os.Getuid() == 0 {
 		return errors.New("Ejecuta nndsk desde tu cuenta de usuario.")
 	}
-
 	repo, err := findRepo()
 	if err != nil {
 		return err
@@ -263,116 +351,50 @@ func run() error {
 	if home, err = filepath.EvalSymlinks(home); err != nil {
 		return err
 	}
-
-	var backup string
-	var manifest *installer.Manifest
-	if *restore != "" {
-		if backup, err = filepath.Abs(*restore); err != nil {
-			return err
-		}
-		if backup, err = filepath.EvalSymlinks(backup); err != nil {
-			return err
-		}
-		if manifest, err = installer.ReadManifestFile(backup); err != nil {
-			return err
-		}
-	}
-	target := *destinationFlag
-	if target == "" && manifest != nil {
-		target = manifest.Destination
-	}
-	if target == "" {
-		target = home
-	}
-	destination, err := filepath.Abs(target)
+	backup, manifest, err := readBackup(o.restore)
 	if err != nil {
 		return err
 	}
-	if destination, err = filepath.EvalSymlinks(destination); err != nil {
+	destination, err := chooseDestination(o.destination, home, manifest)
+	if err != nil {
 		return err
 	}
-	if info, err := os.Stat(destination); err != nil || !info.IsDir() {
-		return fmt.Errorf("El destino debe ser un directorio: %s", destination)
-	}
-	if manifest != nil && destination != manifest.Destination {
-		return errors.New("El respaldo pertenece a otro destino.")
-	}
-
-	// En un equipo nuevo faltan chezmoi y dconf: la interfaz abre igual, porque
-	// "Instalar todo" los instala antes de aplicar el perfil.
-	interactive := modes == 0 && !doctor && isTerminal(os.Stdin) && isTerminal(os.Stdout)
-	for _, tool := range []string{"dconf", "dbus-run-session"} {
-		if _, err := exec.LookPath(tool); err != nil && !interactive {
-			return fmt.Errorf("Las preferencias del perfil requieren %s.", tool)
-		}
-	}
-	if manifest == nil {
-		if _, err := exec.LookPath("pacman"); err != nil {
-			return errors.New("El perfil requiere pacman para consultar los paquetes de CachyOS.")
-		}
-		if _, err := exec.LookPath("chezmoi"); err != nil && !interactive {
-			installer.CheckStatus(repo, home).Print(os.Stdout)
-			return errors.New("La revisión y aplicación de archivos requieren chezmoi.")
-		}
-	}
-
-	stateRoot := os.Getenv("XDG_STATE_HOME")
-	if stateRoot == "" {
-		stateRoot = filepath.Join(home, ".local/state")
+	interactive := !o.action && !o.doctor && isTerminal(os.Stdin) && isTerminal(os.Stdout)
+	if err := checkTools(repo, home, interactive, manifest != nil); err != nil {
+		return err
 	}
 	command := "nndsk"
 	if executable, err := os.Executable(); err == nil {
 		command = executable
 	}
 	in := &installer.Installer{Repo: repo, Home: home, Destination: destination,
-		StateDir: filepath.Join(stateRoot, "nndsk-install"), Command: command, Out: os.Stdout, Err: os.Stderr}
+		StateDir: filepath.Join(installer.StateRoot(home), "nndsk-install"), Command: command, Out: os.Stdout, Err: os.Stderr}
 
-	if *setupLogin {
+	// Sin acción y en una terminal interactiva: la interfaz. Con una acción o sin
+	// terminal (scripts, ensayos), el modo texto de siempre.
+	switch {
+	case o.setupLogin:
 		return in.SetupLogin()
-	}
-	if *restoreLogin {
+	case o.restoreLogin:
 		return in.RestoreLogin()
-	}
-	if doctor {
-		if modes > 0 {
-			return errors.New("doctor no admite otras acciones")
-		}
+	case o.doctor:
 		if failed := tui.PrintDoctor(in.Out, in.Doctor()); failed > 0 {
 			os.Exit(2)
 		}
 		return nil
-	}
-
-	// Sin acción y en una terminal interactiva: la interfaz. Con una acción o sin
-	// terminal (scripts, ensayos), el modo texto de siempre.
-	if interactive {
-		if *ifPending {
-			return tui.RunPending(in)
-		}
+	case interactive && o.ifPending:
+		return tui.RunPending(in)
+	case interactive:
 		return tui.Run(in)
-	}
-	if *ifPending {
+	case o.ifPending:
 		return nil
-	}
-
-	switch {
-	case *previewSession:
+	case o.previewSession:
 		fmt.Fprintf(in.Out, "Cambio de sesión propuesto para %s\n", destination)
-		stage, err := in.PlanStage("session")
-		if err != nil {
-			return err
-		}
-		stage.Show(in.Out)
-		return nil
-	case !*apply && !*activate && manifest == nil:
+		return showStage(in, "session")
+	case !o.apply && !o.activate && manifest == nil:
 		installer.CheckStatus(repo, home).Print(in.Out)
 		fmt.Fprintf(in.Out, "\nCambios propuestos para %s\n", destination)
-		stage, err := in.PlanStage("profile")
-		if err != nil {
-			return err
-		}
-		stage.Show(in.Out)
-		return nil
+		return showStage(in, "profile")
 	}
 
 	unlock, err := in.Lock()
@@ -383,25 +405,33 @@ func run() error {
 	switch {
 	case manifest != nil:
 		return in.Restore(backup, manifest)
-	case *activate:
+	case o.activate:
 		if err := in.CheckSessionReady(); err != nil {
 			return err
 		}
-		stage, err := in.PlanStage("session")
-		if err != nil {
-			return err
-		}
-		_, err = in.ApplyStage(stage)
-		return err
+		return applyStage(in, "session")
 	default:
 		installer.CheckStatus(repo, home).Print(in.Out)
-		stage, err := in.PlanStage("profile")
-		if err != nil {
-			return err
-		}
-		_, err = in.ApplyStage(stage)
+		return applyStage(in, "profile")
+	}
+}
+
+func showStage(in *installer.Installer, name string) error {
+	stage, err := in.PlanStage(name)
+	if err != nil {
 		return err
 	}
+	stage.Show(in.Out)
+	return nil
+}
+
+func applyStage(in *installer.Installer, name string) error {
+	stage, err := in.PlanStage(name)
+	if err != nil {
+		return err
+	}
+	_, err = in.ApplyStage(stage)
+	return err
 }
 
 func isTerminal(file *os.File) bool {

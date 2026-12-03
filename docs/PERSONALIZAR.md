@@ -98,7 +98,7 @@ arrastrando una app desde Spotlight; se guardan en `~/.local/state/nndsk/dock.js
 
 ## Rendimiento
 
-Quickshell arranca con el backend Vulkan de Qt cuando el equipo tiene una GPU AMD, Intel o NVIDIA con su controlador (unos 45 MB menos de RAM), y con OpenGL si no. Para forzar uno, añade `Environment=NNDSK_RHI=opengl` (o `vulkan`) a la unidad con `systemctl --user edit minimal-desktop-quickshell.service`. Si Vulkan falló una vez, `nndsk doctor` lo dice y `rm ~/.local/state/nndsk/no-vulkan` vuelve a intentarlo. Los detalles y las mediciones están en [PROFILE.md](PROFILE.md#rendimiento-del-shell-1-de-diciembre-de-2026).
+Quickshell arranca con el backend Vulkan de Qt cuando el equipo tiene una GPU AMD, Intel o NVIDIA con su controlador (unos 45 MB menos de RAM), y con OpenGL si no. Para forzar uno, añade `Environment=NNDSK_RHI=opengl` (o `vulkan`) a la unidad con `systemctl --user edit minimal-desktop-quickshell.service`. Si Vulkan falló una vez, `nndsk doctor` lo dice y `rm ~/.local/state/nndsk/no-vulkan` vuelve a intentarlo. Los detalles y las mediciones están en [CAMBIOS.md](historia/CAMBIOS.md#rendimiento-del-shell-1-de-diciembre-de-2026).
 
 ## Archivos del perfil
 

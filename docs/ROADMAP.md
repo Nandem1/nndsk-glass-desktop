@@ -7,7 +7,7 @@ Objetivo: un escritorio propio sobre CachyOS, sobrio, minimalista, con vidrio en
 | Fase | Estado |
 | --- | --- |
 | 0. Inventario y baseline | Hecho ([historia/BASELINE.md](historia/BASELINE.md)) |
-| 1. Repositorio, chezmoi y recuperación | Hecho. Recuperación desde TTY probada en un incidente real ([PROFILE.md](PROFILE.md#incidente-con-hyprglass-29-de-noviembre-de-2026)) |
+| 1. Repositorio, chezmoi y recuperación | Hecho. Recuperación desde TTY probada en un incidente real ([CAMBIOS.md](historia/CAMBIOS.md#incidente-con-hyprglass-29-de-noviembre-de-2026)) |
 | 2. Shell mínimo en Quickshell | Hecho |
 | 3. Migración desde Noctalia | Hecho. Un solo shell y un solo dueño de notificaciones. Pruebas manuales confirmadas por el usuario ([historia/MIGRATION.md](historia/MIGRATION.md)) |
 | 4. Pulido macOS minimal | Hecho. HyprGlass en las superficies flotantes. Monitor de CPU, GPU y RAM, menú de sesión, portapapeles, fondos, centro de control, centro de notificaciones, espacios por monitor, selector de ventanas, menús de bandeja de vidrio y Dock |

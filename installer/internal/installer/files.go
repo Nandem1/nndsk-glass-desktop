@@ -224,3 +224,11 @@ func sha256Bytes(data []byte) []byte {
 	sum := sha256.Sum256(data)
 	return sum[:]
 }
+
+// StateRoot es la carpeta de estado del usuario (XDG_STATE_HOME o ~/.local/state).
+func StateRoot(home string) string {
+	if root := os.Getenv("XDG_STATE_HOME"); root != "" {
+		return root
+	}
+	return filepath.Join(home, ".local/state")
+}

@@ -148,11 +148,7 @@ func (in *Installer) Doctor() []Check {
 // vulkanMarker es la marca que deja nndsk-shell cuando Quickshell no arrancó
 // con Vulkan: mientras exista, el shell usa el backend por defecto.
 func vulkanMarker(home string) string {
-	state := os.Getenv("XDG_STATE_HOME")
-	if state == "" {
-		state = filepath.Join(home, ".local/state")
-	}
-	return filepath.Join(state, "nndsk/no-vulkan")
+	return filepath.Join(StateRoot(home), "nndsk/no-vulkan")
 }
 
 func fileExists(path string) bool {

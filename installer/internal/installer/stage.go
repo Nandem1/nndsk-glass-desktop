@@ -2,6 +2,7 @@ package installer
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -10,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"syscall"
@@ -379,6 +381,139 @@ func (in *Installer) VerifyHyprland(stage *Stage) error {
 	return nil
 }
 
+// touched son los archivos y carpetas que escribe la etapa. Se niega si chezmoi y
+// nndsk gestionan el mismo archivo o si una carpeta de la ruta es un enlace.
+func (in *Installer) touched(stage *Stage) (paths, directories []string, err error) {
+	if len(stage.Diff) > 0 {
+		if paths, err = in.managed(FileTypes); err != nil {
+			return nil, nil, err
+		}
+		if directories, err = in.managed("dirs"); err != nil {
+			return nil, nil, err
+		}
+	}
+	managed := map[string]bool{}
+	for _, path := range paths {
+		managed[path] = true
+	}
+	var own, overlap []string
+	for _, change := range stage.Texts {
+		own = append(own, change.Path)
+	}
+	for _, link := range stage.Links {
+		own = append(own, link.Path)
+	}
+	for _, path := range own {
+		if managed[path] {
+			overlap = append(overlap, path)
+		}
+	}
+	if len(overlap) > 0 {
+		sort.Strings(overlap)
+		return nil, nil, fmt.Errorf("Chezmoi y nndsk no pueden gestionar el mismo archivo: %s", strings.Join(overlap, ", "))
+	}
+	paths = append(paths, own...)
+	return paths, directories, VerifyParents(in.Destination, slices.Concat(paths, directories))
+}
+
+// snapshots es el estado actual de cada archivo del destino.
+func (in *Installer) snapshots(paths []string) (map[string]*Snapshot, error) {
+	found := map[string]*Snapshot{}
+	for _, path := range paths {
+		snapshot, err := TakeSnapshot(filepath.Join(in.Destination, path))
+		if err != nil {
+			return nil, err
+		}
+		found[path] = snapshot
+	}
+	return found, nil
+}
+
+// newDirectories son las carpetas que creará la etapa, las más profundas
+// primero, para poder borrarlas vacías al restaurar.
+func (in *Installer) newDirectories(paths, directories []string) []string {
+	missing := append([]string{}, in.missingDirs(paths)...)
+	for _, directory := range directories {
+		if _, err := os.Lstat(filepath.Join(in.Destination, directory)); errors.Is(err, fs.ErrNotExist) {
+			missing = append(missing, directory)
+		}
+	}
+	slices.Sort(missing)
+	missing = slices.Compact(missing)
+	slices.SortStableFunc(missing, func(a, b string) int {
+		return strings.Count(b, "/") - strings.Count(a, "/")
+	})
+	return missing
+}
+
+// backUp copia lo que la etapa va a cambiar y escribe el manifiesto sin confirmar.
+func (in *Installer) backUp(stage *Stage, paths, directories []string) (string, *Manifest, error) {
+	original, err := in.snapshots(paths)
+	if err != nil {
+		return "", nil, err
+	}
+	manifest := &Manifest{Stage: stage.Name, Destination: in.Destination, Original: original,
+		CreatedDirs: in.newDirectories(paths, directories), Settings: map[string]SettingChange{}}
+	for _, change := range stage.Preferences {
+		manifest.Settings[change.Key] = change
+	}
+	backup, err := os.MkdirTemp(in.StateDir, "respaldo-"+stage.Name+"-")
+	if err != nil {
+		return "", nil, err
+	}
+	for path, previous := range original {
+		if previous != nil {
+			if err := CopyEntry(filepath.Join(in.Destination, path), filepath.Join(backup, "files", path)); err != nil {
+				return "", nil, err
+			}
+		}
+	}
+	return backup, manifest, manifest.write(filepath.Join(backup, "manifest.json"))
+}
+
+// writeStage escribe la etapa en el destino. Se detiene entre escrituras si se
+// pidió cortar; deshacer lo escrito es cosa de ApplyStage.
+func (in *Installer) writeStage(ctx context.Context, stage *Stage) error {
+	// Primero los archivos que cargan las entradas editadas, después las entradas.
+	if len(stage.Diff) > 0 {
+		if _, err := in.Chezmoi(in.Destination, "apply", "--include="+ProfileTypes, "--force", "--no-tty"); err != nil {
+			return err
+		}
+	}
+	for _, link := range stage.Links {
+		if ctx.Err() != nil {
+			return ErrInterrupted
+		}
+		if err := WriteLink(filepath.Join(in.Destination, link.Path), link.Target); err != nil {
+			return err
+		}
+	}
+	for _, change := range stage.Texts {
+		if ctx.Err() != nil {
+			return ErrInterrupted
+		}
+		path := filepath.Join(in.Destination, change.Path)
+		if change.Remove {
+			if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+				return err
+			}
+			continue
+		}
+		if err := WriteText(path, change.Desired); err != nil {
+			return err
+		}
+	}
+	for _, change := range stage.Preferences {
+		if ctx.Err() != nil {
+			return ErrInterrupted
+		}
+		if err := stage.settings.Write(change.Key, change.After); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // ApplyStage aplica una etapa con respaldo; ante cualquier fallo, restaura.
 // Devuelve la ruta del respaldo ("" si no había nada que aplicar).
 func (in *Installer) ApplyStage(stage *Stage) (_ string, failure error) {
@@ -393,87 +528,12 @@ func (in *Installer) ApplyStage(stage *Stage) (_ string, failure error) {
 		}
 	}
 
-	var paths, directories []string
-	var err error
-	if len(stage.Diff) > 0 {
-		if paths, err = in.managed(FileTypes); err != nil {
-			return "", err
-		}
-		if directories, err = in.managed("dirs"); err != nil {
-			return "", err
-		}
-	}
-	managedSet := map[string]bool{}
-	for _, path := range paths {
-		managedSet[path] = true
-	}
-	var overlap []string
-	for _, change := range stage.Texts {
-		if managedSet[change.Path] {
-			overlap = append(overlap, change.Path)
-		}
-		paths = append(paths, change.Path)
-	}
-	for _, link := range stage.Links {
-		if managedSet[link.Path] {
-			overlap = append(overlap, link.Path)
-		}
-		paths = append(paths, link.Path)
-	}
-	if len(overlap) > 0 {
-		sort.Strings(overlap)
-		return "", fmt.Errorf("Chezmoi y nndsk no pueden gestionar el mismo archivo: %s", strings.Join(overlap, ", "))
-	}
-	if err := VerifyParents(in.Destination, append(append([]string{}, paths...), directories...)); err != nil {
-		return "", err
-	}
-	original := map[string]*Snapshot{}
-	for _, path := range paths {
-		if original[path], err = TakeSnapshot(filepath.Join(in.Destination, path)); err != nil {
-			return "", err
-		}
-	}
-	newDirs := map[string]bool{}
-	for _, directory := range directories {
-		if _, err := os.Lstat(filepath.Join(in.Destination, directory)); errors.Is(err, fs.ErrNotExist) {
-			newDirs[directory] = true
-		}
-	}
-	for _, directory := range in.missingDirs(paths) {
-		newDirs[directory] = true
-	}
-	createdDirs := make([]string, 0, len(newDirs))
-	for directory := range newDirs {
-		createdDirs = append(createdDirs, directory)
-	}
-	// Las más profundas primero, para poder borrarlas vacías al restaurar.
-	sort.Slice(createdDirs, func(i, j int) bool {
-		di, dj := strings.Count(createdDirs[i], "/"), strings.Count(createdDirs[j], "/")
-		if di != dj {
-			return di > dj
-		}
-		return createdDirs[i] < createdDirs[j]
-	})
-
-	backup, err := os.MkdirTemp(in.StateDir, "respaldo-"+stage.Name+"-")
+	paths, directories, err := in.touched(stage)
 	if err != nil {
 		return "", err
 	}
-	for path, previous := range original {
-		if previous != nil {
-			if err := CopyEntry(filepath.Join(in.Destination, path), filepath.Join(backup, "files", path)); err != nil {
-				return "", err
-			}
-		}
-	}
-	settings := map[string]SettingChange{}
-	for _, change := range stage.Preferences {
-		settings[change.Key] = change
-	}
-	manifest := &Manifest{Stage: stage.Name, Destination: in.Destination, Original: original,
-		CreatedDirs: createdDirs, Settings: settings}
-	manifestPath := filepath.Join(backup, "manifest.json")
-	if err := manifest.write(manifestPath); err != nil {
+	backup, manifest, err := in.backUp(stage, paths, directories)
+	if err != nil {
 		return "", err
 	}
 	fmt.Fprintf(in.Out, "Respaldo: %s\n", backup)
@@ -485,63 +545,26 @@ func (in *Installer) ApplyStage(stage *Stage) (_ string, failure error) {
 	defer func() { end(failure) }()
 	held := in.holdQuickshell(paths)
 	apply := func() error {
-		// Primero los archivos que cargan las entradas editadas, después las entradas.
-		if len(stage.Diff) > 0 {
-			if _, err := in.Chezmoi(in.Destination, "apply", "--include="+ProfileTypes, "--force", "--no-tty"); err != nil {
-				return err
-			}
+		if err := in.writeStage(ctx, stage); err != nil {
+			return err
 		}
-		for _, link := range stage.Links {
-			if ctx.Err() != nil {
-				return ErrInterrupted
-			}
-			if err := WriteLink(filepath.Join(in.Destination, link.Path), link.Target); err != nil {
-				return err
-			}
-		}
-		for _, change := range stage.Texts {
-			if ctx.Err() != nil {
-				return ErrInterrupted
-			}
-			if change.Remove {
-				if err := os.Remove(filepath.Join(in.Destination, change.Path)); err != nil && !errors.Is(err, fs.ErrNotExist) {
-					return err
-				}
-				continue
-			}
-			if err := WriteText(filepath.Join(in.Destination, change.Path), change.Desired); err != nil {
-				return err
-			}
-		}
-		for _, change := range stage.Preferences {
-			if ctx.Err() != nil {
-				return ErrInterrupted
-			}
-			if err := stage.settings.Write(change.Key, change.After); err != nil {
-				return err
-			}
-		}
-		applied := map[string]*Snapshot{}
-		for _, path := range paths {
-			snapshot, err := TakeSnapshot(filepath.Join(in.Destination, path))
-			if err != nil {
-				return err
-			}
-			applied[path] = snapshot
+		applied, err := in.snapshots(paths)
+		if err != nil {
+			return err
 		}
 		if ctx.Err() != nil {
 			return ErrInterrupted
 		}
 		// Desde aquí la etapa está confirmada: un corte ya no la deshace.
 		manifest.Applied = &applied
-		if err := manifest.write(manifestPath); err != nil {
+		if err := manifest.write(filepath.Join(backup, "manifest.json")); err != nil {
 			return err
 		}
 		if err := in.reloadUserUnits(stage.Name); err != nil {
 			return err
 		}
-		in.reloadQuickshell(original, applied, held)
-		in.reloadHyprland(original, applied)
+		in.reloadQuickshell(manifest.Original, applied, held)
+		in.reloadHyprland(manifest.Original, applied)
 		return nil
 	}
 	if err := apply(); err != nil {
