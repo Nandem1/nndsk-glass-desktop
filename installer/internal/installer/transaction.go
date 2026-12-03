@@ -38,13 +38,16 @@ func (t *transaction) begin() (context.Context, func(error), error) {
 	if t.closed {
 		return nil, nil, ErrInterrupted
 	}
-	ctx, cancel := signal.NotifyContext(context.Background(),
+	signals, stop := signal.NotifyContext(context.Background(),
 		os.Interrupt, syscall.SIGTERM, syscall.SIGHUP, syscall.SIGPIPE)
+	// Settle solo cancela: las señales se siguen capturando hasta terminar.
+	ctx, cancel := context.WithCancel(signals)
 	done := make(chan struct{})
 	t.cancel, t.done = cancel, done
 	return ctx, func(err error) {
 		t.err = err
 		cancel()
+		stop()
 		close(done)
 	}, nil
 }
