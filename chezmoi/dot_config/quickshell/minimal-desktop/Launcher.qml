@@ -7,7 +7,6 @@ PanelWindow {
     id: launcher
 
     required property Theme palette
-    readonly property bool opaque: Quickshell.env("NNDSK_OPAQUE_LAUNCHER") === "1"
     readonly property int resultLimit: 7
     readonly property var results: findApplications(search.text)
     property int selectedIndex: 0
@@ -89,7 +88,6 @@ PanelWindow {
     GlassSurface {
         palette: launcher.palette
         radius: launcher.palette.launcherRadius
-        tint: launcher.opaque ? launcher.palette.surface : launcher.palette.glass
     }
 
     Column {
