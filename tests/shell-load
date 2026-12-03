@@ -14,7 +14,9 @@ mkdir "$work/home"
 chezmoi --source "$repo/chezmoi" --destination "$work/home" apply --force --include=files,dirs,symlinks >/dev/null || exit 1
 shell=$work/home/.config/quickshell/minimal-desktop
 
-missing=$(cd "$shell" && /usr/lib/qt6/bin/qmllint -I /usr/lib/qt6/qml ./*.qml 2>&1 | grep "was not found")
+# Los tipos Hyprland* se omiten: qmllint no los conoce con el Quickshell de Arch (CI).
+# La carga de más abajo sí los comprueba.
+missing=$(cd "$shell" && /usr/lib/qt6/bin/qmllint -I /usr/lib/qt6/qml ./*.qml 2>&1 | grep "was not found" | grep -v ": Hyprland[A-Za-z]* was")
 [ -z "$missing" ] || { echo "FALLA tipos sin importar:"; echo "$missing"; exit 1; }
 echo "ok   todos los tipos están importados"
 
