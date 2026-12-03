@@ -355,3 +355,14 @@ Observado: la recarga automática de Quickshell 0.3.2 pierde a veces un cambio a
 ## Fecha y calendario (v1.35)
 
 La barra muestra la fecha junto a la hora («mié 2 dic  23:19»). El centro de notificaciones lleva arriba el calendario del mes (`CalendarCard.qml`), siempre de seis semanas para que no cambie de alto. Las flechas o la rueda cambian de mes, un clic en el título vuelve al actual y al abrir el centro se empieza siempre en el mes actual. El cálculo está aparte, en `CalendarMonth.qml` (`tests/calendar`, en la CI). Los nombres y el primer día de la semana salen de `LC_ALL`, `LC_TIME` o `LANG`, en ese orden, y no del idioma del sistema. Usa el reloj por minutos que ya tenía el shell: sin procesos ni temporizadores nuevos, y los días solo se recalculan al cambiar de mes. No hay eventos ni feriados.
+
+## Un solo vidrio y velo del centro de notificaciones (v1.36)
+
+Había tres opacidades según el panel (0,58, 0,42 en los avisos y 0,38 en el volumen) y dos superficies que no usaban `GlassSurface`. Ahora hay **un material para todas las superficies** (`surfaceOpacity` 0,58, `palette.glass`) y otro más ligero solo para los botones que van encima (`controlOpacity`, `palette.controlGlass`). Los avisos y el volumen también usan `GlassSurface`. Regla: una superficie nueva usa `GlassSurface` sin `tint` y el ajuste `nndsk-glass`.
+
+- **Desenfoque.** `nndsk-glass` pasa de `blur_strength` 0,5 y 2 pasadas a 1,2 y 3: con una ventana de texto detrás, las letras competían con las del panel. Vale para todas las superficies.
+- **Texto secundario.** Sobre vidrio usa `glassMutedText`, más claro que `mutedText`.
+- **Velo.** `NotificationScrim.qml` oscurece el fondo tras el centro y solo existe mientras está abierto. Es una capa Top, bajo el centro, que no cubre la barra y deja pasar los clics. El ajuste `nndsk-veil` de HyprGlass, en modo `alpha`, desenfoca según la opacidad de cada punto, y por eso se desvanece con el degradado. Una regla `blur` de Hyprland lo corta en una línea (probado). Sin HyprGlass, el velo solo oscurece.
+- **Límite.** Los paneles sin velo sobre una ventana totalmente blanca quedan en un contraste calculado de ~3,3 (antes ~2,0 en los avisos).
+
+Probado en Hyprland anidado con una página blanca con texto detrás: centro (dos aperturas), avisos y centro de control. El consumo de GPU del desenfoque no se midió.

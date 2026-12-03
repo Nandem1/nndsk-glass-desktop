@@ -56,8 +56,8 @@ glass.config({
 })
 
 glass.preset("nndsk-glass", {
-    blur_strength = 0.5,
-    blur_iterations = 2,
+    blur_strength = 1.2,
+    blur_iterations = 3,
     edge_height = 12,
     edge_thickness_px = 10,
     refraction_strength = 0.65,
@@ -99,3 +99,32 @@ for _, namespace in ipairs({
         mask_feather = 0.08,
     })
 end
+
+-- The dark veil behind the notification center: blur only, no glass edge. In
+-- alpha mode the blur follows the opacity of each pixel, so it fades out with
+-- the gradient instead of ending on a line (a Hyprland blur rule would cut it).
+glass.preset("nndsk-veil", {
+    blur_strength = 1.5,
+    blur_iterations = 3,
+    edge_height = 0,
+    edge_thickness_px = 0,
+    refraction_strength = 0.0,
+    chromatic_aberration = 0.0,
+    fresnel_strength = 0.0,
+    specular_strength = 0.0,
+    fresnel_reflection = 0.0,
+    lens_distortion = 0.0,
+    tint_color = 0x00000000,
+    brightness = 1.0,
+    contrast = 1.0,
+    saturation = 1.0,
+    adaptive_dim = 0.0,
+    glass_opacity = 1.0,
+    bevel_strength = 0.0,
+})
+glass.layer("minimal-desktop-notification-scrim", {
+    preset = "nndsk-veil",
+    mask_mode = "alpha",
+    mask_threshold = 0.01,
+    mask_feather = 0.40,
+})

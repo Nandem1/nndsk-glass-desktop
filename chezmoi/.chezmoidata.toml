@@ -5,6 +5,8 @@ sidebar = "#15141A"
 text = "#E4E1E7"
 darkText = "#121217"
 mutedText = "#A4A0AB"
+# Texto secundario sobre vidrio: más claro, porque detrás puede haber una ventana blanca.
+glassMutedText = "#C8C5CE"
 accent = "#8794B5"
 accentRose = "#BB8599"
 border = "#383641"
@@ -32,9 +34,12 @@ gapsOut = 8
 loneWindowSize = [0.72, 0.90]
 
 [graphite.glass]
-floatingOpacity = 0.58
-volumeOpacity = 0.38
-notificationOpacity = 0.42
+# Un solo material para todas las superficies (paneles, menús, avisos, volumen y
+# Dock) y otro más ligero para los botones que van encima.
+surfaceOpacity = 0.58
+controlOpacity = 0.38
+# Velo oscuro detrás del centro de notificaciones.
+scrimOpacity = 0.55
 reflectionOpacity = 0.12
 strongEdgeOpacity = 0.38
 edgeOpacity = 0.20

@@ -3,19 +3,19 @@ import Quickshell
 
 QtObject {
     readonly property color surface: "{{ .graphite.colors.panel }}"
-    readonly property color floatingGlass: Qt.alpha(surface, {{ .graphite.glass.floatingOpacity }})
+    readonly property color glass: Qt.alpha(surface, {{ .graphite.glass.surfaceOpacity }})
     readonly property bool lightBar: Quickshell.env("NNDSK_LIGHT_BAR") === "1"
     readonly property color barForeground: lightBar ? "{{ .graphite.colors.darkText }}" : textPrimary
-    readonly property color notificationGlass: Qt.alpha(surface, {{ .graphite.glass.notificationOpacity }})
+    readonly property color controlGlass: Qt.alpha(surface, {{ .graphite.glass.controlOpacity }})
+    readonly property color scrim: Qt.alpha("{{ .graphite.colors.shadow }}", {{ .graphite.glass.scrimOpacity }})
     readonly property color glassReflection: Qt.alpha(textPrimary, {{ .graphite.glass.reflectionOpacity }})
     readonly property color glassInnerEdge: Qt.alpha("{{ .graphite.colors.shadow }}", {{ .graphite.glass.reflectionOpacity }})
-    readonly property color volumeGlass: Qt.alpha(surface, {{ .graphite.glass.volumeOpacity }})
     readonly property color strongGlassEdge: Qt.alpha(textPrimary, {{ .graphite.glass.strongEdgeOpacity }})
     readonly property color glassEdge: Qt.alpha(textPrimary, {{ .graphite.glass.edgeOpacity }})
     readonly property color stroke: "{{ .graphite.colors.border }}"
     readonly property int launcherRadius: {{ .graphite.geometry.launcherRadius }}
     readonly property color textPrimary: "{{ .graphite.colors.text }}"
-    readonly property color textSecondary: "{{ .graphite.colors.mutedText }}"
+    readonly property color textSecondary: "{{ .graphite.colors.glassMutedText }}"
     readonly property color accent: "{{ .graphite.colors.accent }}"
     readonly property color accentRose: "{{ .graphite.colors.accentRose }}"
     readonly property int barHeight: {{ .graphite.geometry.barHeight }}

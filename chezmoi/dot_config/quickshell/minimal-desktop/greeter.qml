@@ -174,7 +174,7 @@ ShellRoot {
                     width: sessionLabel.implicitWidth + 28
                     height: 32
                     radius: 16
-                    color: theme.volumeGlass
+                    color: theme.controlGlass
                     border.width: 1
                     border.color: theme.glassEdge
                     Accessible.role: Accessible.Button
@@ -210,7 +210,7 @@ ShellRoot {
                             width: powerLabel.implicitWidth + 28
                             height: 32
                             radius: 16
-                            color: confirming ? Qt.alpha(theme.accentRose, 0.35) : theme.volumeGlass
+                            color: confirming ? Qt.alpha(theme.accentRose, 0.35) : theme.controlGlass
                             border.width: 1
                             border.color: theme.glassEdge
                             Accessible.role: Accessible.Button

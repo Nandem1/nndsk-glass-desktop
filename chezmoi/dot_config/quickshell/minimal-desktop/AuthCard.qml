@@ -48,7 +48,7 @@ Item {
                 id: avatarBase
                 anchors.fill: parent
                 radius: width / 2
-                color: card.palette.volumeGlass
+                color: card.palette.controlGlass
                 border.width: 1
                 border.color: card.palette.strongGlassEdge
 
@@ -105,7 +105,7 @@ Item {
             width: 240
             height: 38
             radius: height / 2
-            color: card.palette.volumeGlass
+            color: card.palette.controlGlass
             border.width: 1
             border.color: field.activeFocus ? card.palette.strongGlassEdge : card.palette.glassEdge
 

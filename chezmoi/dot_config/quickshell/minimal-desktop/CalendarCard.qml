@@ -12,7 +12,6 @@ Item {
 
     GlassSurface {
         palette: card.palette
-        tint: card.palette.notificationGlass
         radius: 20
     }
 

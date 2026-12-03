@@ -30,21 +30,22 @@ Item {
             height: 20
             radius: 14
             z: -index - 1
-            color: tile.palette.notificationGlass
+            color: tile.palette.glass
             opacity: 0.95 - index * 0.3
             border.width: 1
             border.color: tile.palette.glassEdge
         }
     }
 
-    Rectangle {
+    Item {
         id: face
         width: tile.width
         height: Math.max(64, details.implicitHeight + 24)
-        radius: 20
-        color: tile.palette.notificationGlass
-        border.width: 1
-        border.color: tile.palette.glassEdge
+
+        GlassSurface {
+            palette: tile.palette
+            radius: 20
+        }
 
         HoverHandler { id: hover }
         TapHandler { onTapped: tile.tapped() }
@@ -126,7 +127,7 @@ Item {
                         width: label.implicitWidth + 22
                         height: 24
                         radius: 12
-                        color: actionHover.hovered ? tile.palette.notificationGlass : tile.palette.volumeGlass
+                        color: actionHover.hovered ? tile.palette.glass : tile.palette.controlGlass
                         border.width: 1
                         border.color: tile.palette.glassEdge
                         Accessible.role: Accessible.Button
@@ -156,7 +157,7 @@ Item {
             width: 22
             height: 22
             radius: 11
-            color: closeHover.hovered ? tile.palette.notificationGlass : tile.palette.volumeGlass
+            color: closeHover.hovered ? tile.palette.glass : tile.palette.controlGlass
             border.width: 1
             border.color: tile.palette.glassEdge
             Accessible.role: Accessible.Button

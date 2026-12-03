@@ -43,12 +43,9 @@ PanelWindow {
         onTriggered: osd.visible = false
     }
 
-    Rectangle {
-        anchors.fill: parent
+    GlassSurface {
+        palette: osd.palette
         radius: height / 2
-        color: osd.palette.volumeGlass
-        border.width: 1
-        border.color: osd.palette.strongGlassEdge
     }
 
     Row {

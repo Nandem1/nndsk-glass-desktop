@@ -92,7 +92,7 @@ PanelWindow {
     GlassSurface {
         palette: launcher.palette
         radius: launcher.palette.launcherRadius
-        tint: launcher.opaque ? launcher.palette.surface : launcher.palette.floatingGlass
+        tint: launcher.opaque ? launcher.palette.surface : launcher.palette.glass
     }
 
     Column {

@@ -64,6 +64,12 @@ PanelWindow {
         onTriggered: center.grabArmed = center.visible
     }
 
+    NotificationScrim {
+        palette: center.palette
+        screen: center.screen
+        visible: center.visible
+    }
+
     HyprlandFocusGrab {
         windows: [center]
         active: center.visible && center.grabArmed
@@ -77,7 +83,7 @@ PanelWindow {
         width: 24
         height: 24
         radius: 12
-        color: hover.hovered ? center.palette.notificationGlass : center.palette.volumeGlass
+        color: hover.hovered ? center.palette.glass : center.palette.controlGlass
         border.width: 1
         border.color: center.palette.glassEdge
         Accessible.role: Accessible.Button
@@ -200,7 +206,7 @@ PanelWindow {
                                 width: less.implicitWidth + 20
                                 height: 24
                                 radius: 12
-                                color: center.palette.volumeGlass
+                                color: center.palette.controlGlass
                                 border.width: 1
                                 border.color: center.palette.glassEdge
                                 Text {

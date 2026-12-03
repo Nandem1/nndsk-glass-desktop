@@ -6,7 +6,7 @@ import QtQuick
 // color (por ejemplo, el Lanzador opaco).
 Rectangle {
     required property Theme palette
-    property color tint: palette.floatingGlass
+    property color tint: palette.glass
 
     anchors.fill: parent
     color: tint
