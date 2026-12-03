@@ -124,10 +124,11 @@ done
 [ "$(readlink "$wants/minimal-desktop-quickshell.service")" = "$dest/.config/systemd/user/minimal-desktop-quickshell.service" ] \
     || fail "enlace de Quickshell"
 [ -f "$(readlink "$wants/minimal-desktop-quickshell.service")" ] || fail "la unidad de Quickshell no existe"
-[ "$(readlink "$wants/nndsk-clipboard.service")" = "$dest/.config/systemd/user/nndsk-clipboard.service" ] \
-    || fail "enlace del portapapeles"
-[ -f "$(readlink "$wants/nndsk-clipboard.service")" ] || fail "la unidad del portapapeles no existe"
-ok "activación: cinco unidades, sin tocar la configuración"
+for unit in nndsk-clipboard nndsk-tray; do
+    [ "$(readlink "$wants/$unit.service")" = "$dest/.config/systemd/user/$unit.service" ] || fail "enlace $unit"
+    [ -f "$(readlink "$wants/$unit.service")" ] || fail "la unidad $unit no existe"
+done
+ok "activación: seis unidades, sin tocar la configuración"
 
 activated=$(tree_digest)
 install --activate > "$work/activate-again"
