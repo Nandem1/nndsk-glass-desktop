@@ -211,7 +211,7 @@ func InstallGreeterFiles(dir, repo, name string, files map[string][]byte) error 
 		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 			return err
 		}
-		if err := os.WriteFile(target, data, 0o644); err != nil {
+		if err := writeAtomic(target, data, 0o644); err != nil {
 			return err
 		}
 	}
@@ -376,16 +376,15 @@ func GreeterSync(repo, name string, setup bool, out io.Writer) error {
 	return nil
 }
 
-// activateGreetd guarda una vez la configuración previa de greetd y pone la del perfil.
+// activateGreetd guarda la configuración de greetd, si no es ya la del perfil, y
+// pone la del perfil.
 func activateGreetd(config, profile string) error {
-	if _, err := os.Stat(config + ".antes-de-nndsk"); errors.Is(err, fs.ErrNotExist) {
-		data, err := os.ReadFile(config)
-		if err == nil {
-			err = writeAtomic(config+".antes-de-nndsk", data, 0o644)
-		}
-		if err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return fmt.Errorf("no se pudo guardar la configuración previa de greetd: %w", err)
-		}
+	previous, err := os.ReadFile(config)
+	if err == nil && !bytes.Contains(previous, []byte(GreeterDir+"/")) {
+		err = writeAtomic(config+".antes-de-nndsk", previous, 0o644)
+	}
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("no se pudo guardar la configuración previa de greetd: %w", err)
 	}
 	wanted, err := os.ReadFile(profile)
 	if err != nil {
@@ -465,11 +464,10 @@ func (in *Installer) SetupLogin() error {
 // (vacía, salvo en las pruebas).
 const restoreLoginScript = `set -eu
 config="$3/etc/greetd/config.toml"
-if [ -e "$config.antes-de-nndsk" ]; then
-  # Se mueve: el próximo --setup-login guardará la que haya entonces.
+if [ -e "$config" ] && ! grep -q /var/lib/nndsk-greeter/ "$config"; then
+  echo "greetd ya no usa el login del perfil: su configuración no se toca."
+elif [ -e "$config.antes-de-nndsk" ]; then
   mv -f "$config.antes-de-nndsk" "$config"
-elif [ -e "$config" ] && ! grep -q /var/lib/nndsk-greeter/ "$config"; then
-  : # Ya no es la del perfil: no se toca.
 elif [ -x "$3/usr/bin/noctalia-greeter-session" ]; then
   install -m644 "$1/system/etc/greetd/config-noctalia.toml" "$config"
 else
@@ -489,6 +487,6 @@ func (in *Installer) RestoreLogin() error {
 	if err := command.Run(); err != nil {
 		return fmt.Errorf("no se pudo restaurar el login: %w", err)
 	}
-	fmt.Fprintln(in.Out, "Login anterior restaurado. Se verá al reiniciar.")
+	fmt.Fprintln(in.Out, "Login del perfil retirado. Se verá al reiniciar.")
 	return nil
 }

@@ -191,6 +191,23 @@ func TestRestoreLoginReturnsTheLatestConfig(t *testing.T) {
 		}
 	}
 
+	// Un respaldo viejo (nndsk 1.39 no lo retiraba) no pisa la configuración
+	// propia, ni al restaurar ni al volver a instalar el login.
+	os.WriteFile(config, []byte("# tercera\n"), 0o644)
+	os.WriteFile(config+".antes-de-nndsk", []byte("# vieja\n"), 0o644)
+	for _, step := range []func(){func() {}, func() {
+		if err := activateGreetd(config, profile); err != nil {
+			t.Fatal(err)
+		}
+	}} {
+		step()
+		restore()
+		if got, _ := os.ReadFile(config); string(got) != "# tercera\n" {
+			t.Fatalf("config.toml = %q, se esperaba la propia", got)
+		}
+	}
+	os.Remove(config + ".antes-de-nndsk")
+
 	// Sin respaldo y con la del perfil puesta: el login de texto de greetd.
 	os.Remove(config)
 	if err := activateGreetd(config, profile); err != nil {
