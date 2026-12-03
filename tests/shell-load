@@ -20,7 +20,21 @@ missing=$(cd "$shell" && /usr/lib/qt6/bin/qmllint -I /usr/lib/qt6/qml ./*.qml 2>
 [ -z "$missing" ] || { echo "FALLA tipos sin importar:"; echo "$missing"; exit 1; }
 echo "ok   todos los tipos están importados"
 
-sed -i -E -e 's/\bPanelWindow( *\{)/StubPanel\1/' -e '/^ *WlrLayershell\.[a-zA-Z]+:/d' "$shell"/*.qml
+sed -i -E -e 's/\bPanelWindow( *\{)/StubPanel\1/' -e 's/\bWlSessionLock( *\{)/StubLock\1/' \
+    -e '/^ *WlrLayershell\.[a-zA-Z]+:/d' "$shell"/*.qml
+# Un compositor que rechaza el bloqueo (otro programa ya bloquea). Como Quickshell
+# 0.3.2, avisa con secureStateChanged y no con lockedChanged.
+cat > "$shell/StubLock.qml" <<'QML'
+import QtQuick
+QtObject {
+    id: lock
+    property bool locked
+    readonly property bool secure: false
+    default property Component surface
+    signal secureStateChanged()
+    property Timer answer: Timer { interval: 50; running: lock.locked; onTriggered: lock.secureStateChanged() }
+}
+QML
 cat > "$shell/StubPanel.qml" <<'QML'
 import QtQuick
 import Quickshell
@@ -37,7 +51,8 @@ QML
 unset WAYLAND_DISPLAY DISPLAY HYPRLAND_INSTANCE_SIGNATURE
 export HOME=$work/home XDG_RUNTIME_DIR=$work XDG_CACHE_HOME=$work/cache XDG_STATE_HOME=$work/state \
     XDG_CONFIG_HOME=$work/home/.config QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QS_NO_RELOAD_POPUP=1
-timeout 30 dbus-run-session -- quickshell -p "$shell" > "$work/log" 2>&1 &
+export NNDSK_NOTIFICATIONS=1
+timeout 60 dbus-run-session -- sh -c 'echo "$DBUS_SESSION_BUS_ADDRESS" > "$1/bus"; exec quickshell -p "$2"' sh "$work" "$shell" > "$work/log" 2>&1 &
 runner=$!
 loads() { # espera a que haya N cargas correctas
     for _ in $(seq 40); do
@@ -56,6 +71,24 @@ if [ "$failures" = 0 ]; then
     silent hold; check "atiende hold" $?
     silent reload; check "atiende reload" $?
     loads 2; check "y recarga" $?
+
+    quickshell --path "$shell" ipc call lock lock
+    sleep 0.5
+    [ "$(quickshell --path "$shell" ipc call lock isLocked)" = false ]; check "un bloqueo rechazado no queda como bloqueado" $?
+
+    # Un aviso de 1 s debe expirar (motivo 1) aunque sigan llegando otros.
+    DBUS_SESSION_BUS_ADDRESS=$(cat "$work/bus"); export DBUS_SESSION_BUS_ADDRESS
+    notifications="--session --dest org.freedesktop.Notifications --object-path /org/freedesktop/Notifications"
+    # shellcheck disable=SC2086
+    timeout 10 gdbus monitor $notifications > "$work/closed" 2>&1 &
+    monitor=$!
+    sleep 0.3
+    # shellcheck disable=SC2086
+    notify() { gdbus call $notifications --method org.freedesktop.Notifications.Notify prueba 0 "" "$1" "" "[]" "{}" "$2"; }
+    first=$(notify primero 1000 | grep -oE '[0-9]+,' | tr -d ,)
+    for n in 1 2 3 4; do sleep 0.5; notify "otro $n" 8000 > /dev/null; [ "$n" = 3 ] && cp "$work/closed" "$work/early"; done
+    grep -q "NotificationClosed (uint32 $first, uint32 1)" "$work/early"; check "un aviso expira aunque lleguen otros" $?
+    kill "$monitor" 2>/dev/null
 fi
 quickshell --path "$shell" kill >/dev/null 2>&1
 wait "$runner" 2>/dev/null

@@ -46,8 +46,12 @@ PanelWindow {
         spacing: 10
 
         Repeater {
-            // El más reciente arriba; solo los tres últimos.
-            model: server.trackedNotifications.values.slice(-popups.maximumVisible).reverse()
+            // El más reciente arriba; solo los tres últimos. ScriptModel conserva
+            // las tarjetas que siguen: con un array se recrean todas en cada
+            // aviso y su cuenta atrás vuelve a empezar.
+            model: ScriptModel {
+                values: server.trackedNotifications.values.slice(-popups.maximumVisible).reverse()
+            }
 
             NotificationCard {
                 required property int index
