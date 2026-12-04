@@ -33,10 +33,7 @@ PanelWindow {
         if (!destination)
             return
         screen = destination
-        config.reload()
-        config.waitForJob()
-        const match = /^\s*path\s*=\s*(.+?)\s*$/m.exec(config.text())
-        current = match ? match[1] : ""
+        current = currentWallpaper.read()
         for (let index = 0; index < images.count; index++) {
             if (pathAt(index) === current)
                 selectedIndex = index

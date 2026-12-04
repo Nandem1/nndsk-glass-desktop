@@ -108,12 +108,9 @@ glass.preset("nndsk-veil", {
     glass_opacity = 1.0,
     bevel_strength = 0.0,
 })
--- The same veil, whole-screen, behind the overview of windows (Super+Ctrl+Up).
-for _, namespace in ipairs({ "minimal-desktop-notification-scrim", "minimal-desktop-overview" }) do
-    glass.layer(namespace, {
-        preset = "nndsk-veil",
-        mask_mode = "alpha",
-        mask_threshold = 0.01,
-        mask_feather = 0.40,
-    })
-end
+glass.layer("minimal-desktop-notification-scrim", {
+    preset = "nndsk-veil",
+    mask_mode = "alpha",
+    mask_threshold = 0.01,
+    mask_feather = 0.40,
+})

@@ -1,27 +1,38 @@
 import QtQuick
+import QtQuick.Effects
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Wayland
 import Quickshell.Widgets
 
-// Todas las ventanas del escritorio actual (Super+Ctrl+↑), como Mission Control:
-// cada ventana vuela desde su sitio a una cuadrícula sobre el velo, con su imagen
-// en vivo. Un clic o Intro la enfoca; flechas o Tab mueven la selección; Esc o
-// un clic en el fondo vuelven. La posición de cada una la da OverviewLayout.
+// Todas las ventanas del escritorio actual (Super+Ctrl+↑), como Mission Control
+// en macOS: sobre el fondo de pantalla, sin velo, cada ventana vuela desde su
+// sitio a su lugar en la vista, con su imagen en vivo y una sombra suave. Arriba,
+// una franja de vidrio esmerilado con los escritorios del monitor y un + para
+// uno nuevo. La barra y el Dock siguen a la vista (la capa respeta sus zonas).
+// Un clic o Intro enfoca; flechas o Tab mueven; Esc o un clic en el fondo
+// vuelven. La posición de cada ventana la da OverviewLayout.
 PanelWindow {
     id: overview
 
     required property Theme palette
+    property string wallpaper: ""
     property HyprlandMonitor monitor: null
+    property HyprlandWorkspace workspace: null
     property var windows: []
     property bool arranged: false
     property int selectedIndex: -1
     property string pendingAddress: ""
+    readonly property int stripHeight: 56
+    // Escritorios de este monitor, en orden (los especiales no).
+    readonly property var desktops: Hyprland.workspaces.values
+        .filter(candidate => candidate.monitor === monitor && candidate.id > 0)
+        .sort((a, b) => a.id - b.id)
     readonly property var area: ({
-        x: 60,
-        y: palette.barHeight + 60,
-        width: Math.max(1, width - 120),
-        height: Math.max(1, height - palette.barHeight - 60 - 140)   // sobre el Dock
+        x: 48,
+        y: stripHeight + 36,
+        width: Math.max(1, width - 96),
+        height: Math.max(1, height - stripHeight - 36 - 48)   // abajo cabe el título
     })
     readonly property var targets: layout.arrange(windows.map(geometry), area)
 
@@ -34,17 +45,38 @@ PanelWindow {
         if (!destination)
             return
         Hyprland.refreshToplevels()
+        Hyprland.refreshWorkspaces()
+        wallpaper = currentWallpaper.read()
         screen = destination
         monitor = Hyprland.monitorFor(destination)
-        const workspace = monitor?.activeWorkspace
-        // De arriba abajo y de izquierda a derecha, como están en pantalla.
-        windows = (workspace?.toplevels.values ?? []).slice().sort((a, b) =>
+        show(monitor?.activeWorkspace ?? null)
+        visible = true
+        keys.forceActiveFocus()
+    }
+
+    // Muestra las ventanas de un escritorio, de arriba abajo y de izquierda a
+    // derecha, como están en pantalla, y las hace volar a su sitio.
+    function show(target) {
+        workspace = target
+        windows = (target?.toplevels.values ?? []).slice().sort((a, b) =>
             (geometry(a).y - geometry(b).y) || (geometry(a).x - geometry(b).x))
         selectedIndex = windows.findIndex(toplevel => toplevel.activated)
         arranged = false
-        visible = true
-        keys.forceActiveFocus()
         settle.restart()
+    }
+
+    // Otro escritorio sin salir de la vista, como en macOS.
+    function switchTo(target) {
+        if (!target || target === workspace)
+            return
+        Hyprland.dispatch("hl.dsp.focus({ workspace = " + target.id + " })")
+        show(target)
+    }
+
+    // Un escritorio nuevo (el siguiente vacío de este monitor).
+    function addDesktop() {
+        Hyprland.dispatch("hl.dsp.focus({ workspace = \"emptym\" })")
+        afterAdd.restart()
     }
 
     // Vuelve con la animación inversa y, si se eligió una, la enfoca.
@@ -56,14 +88,14 @@ PanelWindow {
         closing.restart()
     }
 
-    // Rectángulo actual de la ventana, relativo a esta pantalla.
+    // Rectángulo actual de la ventana, relativo a esta capa (bajo la barra).
     function geometry(toplevel) {
         const ipc = toplevel?.lastIpcObject ?? {}
         const at = ipc.at ?? [0, 0]
         const size = ipc.size ?? [800, 600]
         return {
             x: at[0] - (monitor?.x ?? 0),
-            y: at[1] - (monitor?.y ?? 0),
+            y: at[1] - (monitor?.y ?? 0) - palette.barHeight,
             width: Math.max(1, size[0]),
             height: Math.max(1, size[1])
         }
@@ -82,7 +114,11 @@ PanelWindow {
             selectedIndex = ((selectedIndex < 0 ? 0 : selectedIndex) + step + windows.length) % windows.length
     }
 
-    OverviewLayout { id: layout }
+    OverviewLayout {
+        id: layout
+        gap: 32
+    }
+    CurrentWallpaper { id: currentWallpaper }
 
     Timer {
         id: settle
@@ -90,8 +126,16 @@ PanelWindow {
         onTriggered: overview.arranged = true
     }
     Timer {
+        id: afterAdd
+        interval: 120
+        onTriggered: {
+            Hyprland.refreshWorkspaces()
+            overview.show(overview.monitor?.activeWorkspace ?? null)
+        }
+    }
+    Timer {
         id: closing
-        interval: 240
+        interval: 260
         onTriggered: {
             overview.visible = false
             overview.windows = []
@@ -109,17 +153,27 @@ PanelWindow {
     visible: false
     color: "transparent"
     anchors { top: true; bottom: true; left: true; right: true }
-    exclusionMode: ExclusionMode.Ignore
+    exclusionMode: ExclusionMode.Normal
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "minimal-desktop-overview"
     WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
-    // Velo: el mismo del centro de notificaciones (nndsk-veil). Un clic vuelve.
+    // El fondo de pantalla, alineado con el de verdad (empieza bajo la barra).
     Rectangle {
         anchors.fill: parent
-        color: overview.palette.scrim
-        opacity: overview.arranged ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+        color: overview.palette.surface
+    }
+    Image {
+        id: backdrop
+        y: -overview.palette.barHeight
+        width: overview.width
+        height: overview.screen?.height ?? overview.height
+        source: overview.wallpaper ? encodeURI("file://" + overview.wallpaper) : ""
+        sourceSize.width: width
+        sourceSize.height: height
+        fillMode: Image.PreserveAspectCrop
+        asynchronous: false
+        cache: true
         TapHandler { onTapped: overview.close("") }
     }
 
@@ -135,14 +189,94 @@ PanelWindow {
         Keys.onEnterPressed: overview.close(overview.windows[overview.selectedIndex]?.address ?? "")
     }
 
-    Text {
-        anchors.centerIn: parent
-        visible: overview.windows.length === 0
-        opacity: overview.arranged ? 1 : 0
-        text: qsTr("No hay ventanas en este escritorio")
-        color: overview.palette.textSecondary
-        font.family: overview.palette.fontFamily
-        font.pixelSize: 15
+    // Franja de escritorios: el fondo esmerilado, como el vidrio de macOS.
+    Item {
+        id: strip
+        width: parent.width
+        height: overview.stripHeight
+        y: overview.arranged ? 0 : -height
+        clip: true
+        Behavior on y { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
+
+        MultiEffect {
+            x: 0
+            y: backdrop.y - strip.y
+            width: backdrop.width
+            height: backdrop.height
+            source: backdrop
+            blurEnabled: true
+            blur: 1.0
+            blurMax: 48
+            autoPaddingEnabled: false
+        }
+        Rectangle {
+            anchors.fill: parent
+            color: overview.palette.glassEdge
+        }
+        Rectangle {
+            anchors.bottom: parent.bottom
+            width: parent.width
+            height: 1
+            color: overview.palette.strongGlassEdge
+        }
+
+        Row {
+            anchors.centerIn: parent
+            spacing: 8
+
+            Repeater {
+                model: overview.desktops
+
+                delegate: Rectangle {
+                    id: pill
+                    required property HyprlandWorkspace modelData
+                    required property int index
+                    readonly property bool current: modelData === overview.workspace
+                    width: name.implicitWidth + 28
+                    height: 32
+                    radius: height / 2
+                    color: current || pillHover.hovered ? overview.palette.strongGlassEdge : "transparent"
+                    Accessible.role: Accessible.Button
+                    Accessible.name: name.text
+
+                    Text {
+                        id: name
+                        anchors.centerIn: parent
+                        // Un nombre propio si lo tiene; si no, su orden en este monitor.
+                        text: /^\d+$/.test(pill.modelData.name) || !pill.modelData.name
+                              ? (overview.desktops.length > 1 ? qsTr("Escritorio %1").arg(pill.index + 1) : qsTr("Escritorio"))
+                              : pill.modelData.name
+                        color: overview.palette.textPrimary
+                        opacity: pill.current ? 1 : 0.8
+                        font.family: overview.palette.fontFamily
+                        font.pixelSize: 15
+                    }
+                    HoverHandler { id: pillHover }
+                    TapHandler { onTapped: overview.switchTo(pill.modelData) }
+                }
+            }
+        }
+
+        // + : un escritorio nuevo.
+        Item {
+            anchors.right: parent.right
+            anchors.rightMargin: 16
+            anchors.verticalCenter: parent.verticalCenter
+            width: 32
+            height: 32
+            Accessible.role: Accessible.Button
+            Accessible.name: qsTr("Escritorio nuevo")
+
+            Rectangle {
+                anchors.fill: parent
+                radius: width / 2
+                color: plusHover.hovered ? overview.palette.strongGlassEdge : "transparent"
+            }
+            Rectangle { anchors.centerIn: parent; width: 16; height: 2; radius: 1; color: overview.palette.textPrimary }
+            Rectangle { anchors.centerIn: parent; width: 2; height: 16; radius: 1; color: overview.palette.textPrimary }
+            HoverHandler { id: plusHover }
+            TapHandler { onTapped: overview.addDesktop() }
+        }
     }
 
     Repeater {
@@ -156,33 +290,34 @@ PanelWindow {
             readonly property var from: overview.geometry(modelData)
             readonly property var to: overview.targets[index] ?? from
             readonly property bool selected: index === overview.selectedIndex || hover.hovered
+            // Las mismas esquinas que la ventana, a la escala de la miniatura.
+            readonly property real radius: Math.max(6, overview.palette.windowRadius * width / from.width)
 
             x: overview.arranged ? to.x : from.x
             y: overview.arranged ? to.y : from.y
             width: overview.arranged ? to.width : from.width
             height: overview.arranged ? to.height : from.height
-            Behavior on x { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
-            Behavior on y { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
-            Behavior on width { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
-            Behavior on height { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
+            Behavior on x { NumberAnimation { duration: 320; easing.type: Easing.OutCubic } }
+            Behavior on y { NumberAnimation { duration: 320; easing.type: Easing.OutCubic } }
+            Behavior on width { NumberAnimation { duration: 320; easing.type: Easing.OutCubic } }
+            Behavior on height { NumberAnimation { duration: 320; easing.type: Easing.OutCubic } }
             Accessible.role: Accessible.Button
             Accessible.name: modelData.title
 
-            // Borde de selección, por fuera de la imagen.
-            Rectangle {
+            RectangularShadow {
                 anchors.fill: parent
-                anchors.margins: -4
-                radius: overview.palette.menuRadius + 4
-                color: "transparent"
-                border.width: 3
-                border.color: overview.palette.accent
-                opacity: thumb.selected && overview.arranged ? 1 : 0
-                Behavior on opacity { NumberAnimation { duration: 120 } }
+                offset.y: 10
+                radius: thumb.radius
+                blur: 36
+                spread: 0
+                color: Qt.alpha(overview.palette.scrim, 0.45)
+                opacity: overview.arranged ? 1 : 0
+                Behavior on opacity { NumberAnimation { duration: 320 } }
             }
 
             ClippingRectangle {
                 anchors.fill: parent
-                radius: overview.palette.menuRadius
+                radius: thumb.radius
                 color: overview.palette.surface
 
                 Image {
@@ -200,6 +335,18 @@ PanelWindow {
                     captureSource: overview.visible ? thumb.modelData.wayland : null
                     live: true
                 }
+            }
+
+            // Selección: un borde claro, como el resaltado de macOS.
+            Rectangle {
+                anchors.fill: parent
+                anchors.margins: -3
+                radius: thumb.radius + 3
+                color: "transparent"
+                border.width: 3
+                border.color: overview.palette.strongGlassEdge
+                opacity: thumb.selected && overview.arranged ? 1 : 0
+                Behavior on opacity { NumberAnimation { duration: 120 } }
             }
 
             // Icono y título, debajo de la ventana bajo el puntero o elegida.

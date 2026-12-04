@@ -16,6 +16,7 @@ QtObject {
     readonly property int cardRadius: 20   // tarjetas y Dock
     readonly property int menuRadius: 14   // menús desplegables
     readonly property int rowRadius: 8     // filas resaltadas dentro de un panel
+    readonly property int windowRadius: {{ .graphite.geometry.windowRadius }}   // esquinas de las ventanas (Hyprland)
     readonly property color textPrimary: "{{ .graphite.colors.text }}"
     readonly property color textSecondary: "{{ .graphite.colors.glassMutedText }}"
     readonly property color accent: "{{ .graphite.colors.accent }}"

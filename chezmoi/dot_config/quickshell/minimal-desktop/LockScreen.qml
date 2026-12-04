@@ -27,10 +27,7 @@ Scope {
     function lock() {
         if (locked)
             return
-        wallpaperFile.reload()
-        wallpaperFile.waitForJob()
-        const match = /^\s*path\s*=\s*(.+?)\s*$/m.exec(wallpaperFile.text())
-        wallpaper = match ? match[1] : ""
+        wallpaper = currentWallpaper.read()
         message = ""
         locked = true
     }
@@ -47,12 +44,7 @@ Scope {
         }
     }
 
-    FileView {
-        id: wallpaperFile
-        path: (Quickshell.env("XDG_CONFIG_HOME") || (root.home + "/.config")) + "/hypr/hyprpaper.conf"
-        blockLoading: true
-        printErrors: false
-    }
+    CurrentWallpaper { id: currentWallpaper }
 
     // Nombre completo del usuario (campo GECOS), si lo tiene.
     Process {
