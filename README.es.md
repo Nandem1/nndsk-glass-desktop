@@ -73,6 +73,7 @@ y `./nndsk`. Detalles, opciones de texto y cada paso por separado:
 | Super+X · Super+A | Centro de control · Notificaciones |
 | Super+V · Super+Shift+W | Portapapeles · Fondos |
 | Super+L · Super+Alt+C | Bloquear · Menú de sesión |
+| Super+F1 | Hoja de atajos: todos los atajos del perfil y los tuyos con descripción |
 | Impr · Super+Impr · Shift+Impr | Captura de una región · del monitor · de una ventana (clic en ella); se guarda en Imágenes/Capturas de pantalla, se copia y deja una miniatura que se abre o se arrastra |
 
 La lista completa está en

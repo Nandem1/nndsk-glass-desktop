@@ -2,8 +2,8 @@
 local common = require("config.minimal-common")
 local replace, shell = common.replace, common.shell
 
-replace("SUPER + Space", shell("launcher", "toggle"))
-replace("SUPER + L", hl.dsp.exec_cmd("exec loginctl lock-session"))
+replace("SUPER + Space", shell("launcher", "toggle"), { description = "Escritorio: Spotlight" })
+replace("SUPER + L", hl.dsp.exec_cmd("exec loginctl lock-session"), { description = "Escritorio: Bloquear la pantalla" })
 {{- if eq .switcher.modifier "ALT" }}
 replace("SUPER + Tab", hl.dsp.window.cycle_next())
 {{- else }}
@@ -14,14 +14,15 @@ replace("ALT + Tab", hl.dsp.window.cycle_next())
 -- así que las aplicaciones siguen recibiéndola.
 {{- $mod := .switcher.modifier }}
 {{- $key := ternary "Super_L" "Alt_L" (eq $mod "SUPER") }}
-replace("{{ $mod }} + Tab", shell("switcher", "next"))
+replace("{{ $mod }} + Tab", shell("switcher", "next"), { description = "Ventanas: Cambiar de ventana (Shift, hacia atrás)" })
 replace("{{ $mod }} + SHIFT + Tab", shell("switcher", "previous"))
 replace("{{ $mod }} + {{ $key }}", shell("switcher", "commit"), { release = true, non_consuming = true })
-replace("SUPER + V", shell("clipboard", "toggle"))
-replace("SUPER + SHIFT + W", shell("wallpapers", "toggle"))
-replace("SUPER + X", shell("control", "toggle"))
-replace("SUPER + A", shell("notifications", "toggle"))
-replace("SUPER + ALT + C", shell("session", "toggle"))
+replace("SUPER + V", shell("clipboard", "toggle"), { description = "Escritorio: Portapapeles" })
+replace("SUPER + SHIFT + W", shell("wallpapers", "toggle"), { description = "Escritorio: Fondos de pantalla" })
+replace("SUPER + X", shell("control", "toggle"), { description = "Escritorio: Centro de control" })
+replace("SUPER + A", shell("notifications", "toggle"), { description = "Escritorio: Notificaciones" })
+replace("SUPER + ALT + C", shell("session", "toggle"), { description = "Escritorio: Apagar, reiniciar o cerrar sesión" })
+replace("SUPER + F1", shell("shortcuts", "toggle"), { description = "Escritorio: Atajos de teclado" })
 
 local volumeKeys = { locked = true, repeating = true }
 local mediaKeys = { locked = true }

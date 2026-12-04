@@ -1,0 +1,89 @@
+#!/bin/sh
+# Prueba Shortcuts.qml (la hoja de atajos: de «hyprctl binds -j» a grupos y teclas)
+# con el motor de QML, sin pantalla ni Hyprland.
+set -u
+repo=$(cd "$(dirname "$0")/.." && pwd)
+qml=${QML:-/usr/lib/qt6/bin/qml}
+[ -x "$qml" ] || qml=$(command -v qml || true)
+[ -n "$qml" ] || { echo "shortcuts: falta qml (qt6-declarative)"; exit 2; }
+work=$(mktemp -d -t nndsk-shortcuts-test.XXXXXX)
+trap 'rm -rf "$work"' EXIT
+cat > "$work/test.qml" <<QML
+import QtQuick
+import "file:$repo/chezmoi/dot_config/quickshell/minimal-desktop"
+
+Item {
+    id: test
+    property int failures: 0
+    function check(name, got, expected) {
+        const a = JSON.stringify(got), b = JSON.stringify(expected)
+        if (a === b) { console.log("ok   " + name) }
+        else { console.log("FALLA " + name + ": " + a + ", se esperaba " + b); failures++ }
+    }
+    // Como «hyprctl binds -j»: con «code:N», key va vacía y el número en keycode.
+    function bind(modmask, key, description) {
+        const code = /^code:(\\d+)\$/.exec(key)
+        return { modmask: modmask, key: code ? "" : key, keycode: code ? Number(code[1]) : 0, description: description }
+    }
+
+    property var sheet: Shortcuts {}
+
+    Component.onCompleted: {
+        const SUPER = 64, SHIFT = 1, CTRL = 4, ALT = 8
+        const binds = [
+            bind(SUPER, "Q", "Ventanas: Cerrar"),
+            bind(SUPER, "XF86AudioMute", ""),
+            bind(SUPER, "Right", "Ventanas: Mover el foco"),
+            bind(SUPER, "Left", "Ventanas: Mover el foco"),
+            bind(SUPER, "Down", "Ventanas: Mover el foco"),
+            bind(SUPER, "Up", "Ventanas: Mover el foco"),
+            bind(SUPER, "mouse:272", "Ventanas: Mover con el ratón"),
+            bind(SUPER | CTRL, "code:11", "Espacios: Ir al espacio n de este monitor"),
+            bind(SUPER | CTRL, "code:10", "Espacios: Ir al espacio n de este monitor"),
+            bind(SUPER | CTRL, "code:12", "Espacios: Ir al espacio n de este monitor"),
+            bind(SUPER | CTRL, "code:13", "Espacios: Ir al espacio n de este monitor"),
+            bind(SUPER | CTRL, "code:14", "Espacios: Ir al espacio n de este monitor"),
+            bind(SUPER | CTRL | SHIFT, "mouse_down", "Espacios: Espacio anterior o siguiente"),
+            bind(SUPER, "Minus", "Pantalla: Alejar"),
+            bind(SUPER, "code:82", "Pantalla: Alejar"),
+            bind(0, "Print", "Capturas: Región"),
+            bind(SHIFT, "Print", "Capturas: Ventana"),
+            bind(SUPER, "Return", "Aplicaciones: Terminal"),
+            bind(SUPER, "Tab", "Ventanas: Cambiar de ventana"),
+            bind(ALT, "Tab", "Ventanas: Cambiar de ventana"),
+            bind(SUPER, "space", "Shell: Spotlight"),
+            bind(SUPER, "F1", "Sin grupo"),
+            bind(SUPER, "Q", "Ventanas: Cerrar"),
+        ]
+        const groups = sheet.groups(binds)
+
+        check("grupos en orden de aparición", groups.map(g => g.title),
+              ["Ventanas", "Espacios", "Pantalla", "Capturas", "Aplicaciones", "Shell", "Otros"])
+        const windows = groups[0].rows
+        check("sin descripción no aparece; repetidos, una vez", windows.map(r => r.label),
+              ["Cerrar", "Mover el foco", "Mover con el ratón", "Cambiar de ventana"])
+        check("teclas de una fila", windows[0].combos, [["Super", "Q"]])
+        check("flechas juntas y en orden", windows[1].combos, [["Super", "←", "→", "↑", "↓"]])
+        check("botón del ratón", windows[2].combos, [["Super", "clic"]])
+        check("modificadores distintos, combinaciones aparte", windows[3].combos, [["Super", "Tab"], ["Alt", "Tab"]])
+        check("cifras por posición, en orden y resumidas", groups[1].rows[0].combos, [["Super", "Ctrl", "1", "…", "5"]])
+        check("modificadores en orden y rueda", groups[1].rows[1].combos, [["Super", "Ctrl", "Shift", "rueda"]])
+        check("el - del teclado numérico no se repite", groups[2].rows[0].combos, [["Super", "−"]])
+        check("sin modificador", groups[3].rows[0].combos, [["Impr"]])
+        check("Shift", groups[3].rows[1].combos, [["Shift", "Impr"]])
+        check("Intro y Espacio", [groups[4].rows[0].combos, groups[5].rows[0].combos], [[["Super", "Intro"]], [["Super", "Espacio"]]])
+        check("sin «Grupo:», a Otros", groups[6].rows[0].label, "Sin grupo")
+
+        const sizes = [9, 2, 2, 5, 4, 3]
+        const fake = sizes.map((n, i) => ({ title: "g" + i, rows: new Array(n).fill({}) }))
+        check("columnas equilibradas y en orden", sheet.columns(fake, 3).map(c => c.map(g => g.title)),
+              [["g0"], ["g1", "g2", "g3"], ["g4", "g5"]])
+        check("menos grupos que columnas", sheet.columns(fake.slice(0, 2), 3).map(c => c.length), [1, 1])
+
+        console.log(failures ? "shortcuts: " + failures + " fallos" : "shortcuts: todo correcto")
+        Qt.exit(failures ? 1 : 0)
+    }
+}
+QML
+QT_QPA_PLATFORM=offscreen QT_FORCE_STDERR_LOGGING=1 timeout 30 "$qml" "$work/test.qml" 2>&1 | sed 's/^qml: //' | tee "$work/log"
+grep -q "shortcuts: todo correcto" "$work/log"

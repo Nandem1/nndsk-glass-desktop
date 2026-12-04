@@ -71,6 +71,7 @@ and `./nndsk`. Details, text-mode options and every step on its own:
 | Super+X · Super+A | Control center · Notifications |
 | Super+V · Super+Shift+W | Clipboard · Wallpapers |
 | Super+L · Super+Alt+C | Lock · Session menu |
+| Super+F1 | Shortcut sheet: every profile shortcut, plus yours that have a description |
 | Print · Super+Print · Shift+Print | Screenshot of a region · of the monitor · of a window (click it); saved to Pictures/Capturas de pantalla, copied, with a thumbnail you can click or drag |
 
 The full list is in [`minimal-keys.lua`](chezmoi/dot_config/hypr/config/minimal-keys.lua)

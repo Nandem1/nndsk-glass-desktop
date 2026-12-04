@@ -76,13 +76,13 @@ NNDSK_WORKSPACES = {
 
 for n = 1, math.min(PER_MONITOR, 10) do
     local key = digit(n % 10)
-    replace("SUPER + " .. key, function() NNDSK_WORKSPACES.go(n) end)
-    replace("SUPER + SHIFT + " .. key, function() NNDSK_WORKSPACES.send(n) end)
+    replace("SUPER + " .. key, function() NNDSK_WORKSPACES.go(n) end, { description = "Espacios: Ir a un espacio" })
+    replace("SUPER + SHIFT + " .. key, function() NNDSK_WORKSPACES.send(n) end, { description = "Espacios: Llevar la ventana a un espacio" })
 end
 
 -- Cambiar de monitor: Ctrl+Alt+Tab pasa al siguiente; Super+Alt+flechas elige lado.
-replace("CONTROL + ALT + Tab", hl.dsp.focus({ monitor = "+1" }))
-replace("SUPER + ALT + Left", hl.dsp.focus({ monitor = "l" }))
-replace("SUPER + ALT + Right", hl.dsp.focus({ monitor = "r" }))
-replace("SUPER + ALT + SHIFT + Left", hl.dsp.window.move({ monitor = "l" }))
-replace("SUPER + ALT + SHIFT + Right", hl.dsp.window.move({ monitor = "r" }))
+replace("CONTROL + ALT + Tab", hl.dsp.focus({ monitor = "+1" }), { description = "Monitores: Siguiente monitor" })
+replace("SUPER + ALT + Left", hl.dsp.focus({ monitor = "l" }), { description = "Monitores: Ir al monitor de al lado" })
+replace("SUPER + ALT + Right", hl.dsp.focus({ monitor = "r" }), { description = "Monitores: Ir al monitor de al lado" })
+replace("SUPER + ALT + SHIFT + Left", hl.dsp.window.move({ monitor = "l" }), { description = "Monitores: Llevar la ventana al monitor de al lado" })
+replace("SUPER + ALT + SHIFT + Right", hl.dsp.window.move({ monitor = "r" }), { description = "Monitores: Llevar la ventana al monitor de al lado" })

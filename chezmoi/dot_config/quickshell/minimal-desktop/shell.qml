@@ -62,6 +62,16 @@ ShellRoot {
         function preview(path: string): void { screenshotPreview.show(path) }
     }
 
+    ShortcutSheet {
+        id: shortcutSheet
+        palette: theme
+    }
+
+    IpcHandler {
+        target: "shortcuts"
+        function toggle(): void { shortcutSheet.toggle() }
+    }
+
     IpcHandler {
         target: "launcher"
         function toggle(): void { launcher.toggle() }

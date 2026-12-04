@@ -42,10 +42,11 @@ No existe hasta que lo creas. Se carga **al final**, así que lo que pongas aqu�
 reemplaza al perfil:
 
 ```lua
--- Un atajo nuevo y uno del perfil cambiado
-hl.bind("SUPER + B", hl.dsp.exec_cmd("uwsm app -- obsidian"))
+-- Un atajo nuevo y uno del perfil cambiado. Con descripción («Grupo: acción»)
+-- salen en la hoja de atajos (Super+F1); sin ella, no.
+hl.bind("SUPER + B", hl.dsp.exec_cmd("uwsm app -- obsidian"), { description = "Aplicaciones: Notas" })
 hl.unbind("SUPER + Space")
-hl.bind("SUPER + Space", hl.dsp.exec_cmd("uwsm app -- fuzzel"))
+hl.bind("SUPER + Space", hl.dsp.exec_cmd("uwsm app -- fuzzel"), { description = "Escritorio: Lanzador" })
 
 -- Una regla de ventana
 hl.window_rule({ match = { class = "^(org.gnome.Calendar)$" }, float = true })

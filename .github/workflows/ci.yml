@@ -43,6 +43,7 @@ jobs:
           tests/calendar
           tests/calculator
           tests/screenshot
+          tests/shortcuts
           tests/shell-load
           tests/greeter-session
           tests/hyprglass-loader
