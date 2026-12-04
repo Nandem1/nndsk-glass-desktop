@@ -23,12 +23,14 @@ esac'
 
 failures=0
 check() { if [ "$2" = 0 ]; then echo "ok   $1"; else echo "FALLA $1"; failures=$((failures + 1)); fi; }
-run() { : > "$log"; HOME=$work/home XDG_CONFIG_HOME=$work/home/.config PATH="$bin:/usr/bin:/bin" LOG=$log sh "$script" "$@"; }
+holds() { if "$@"; then echo 0; else echo 1; fi; }   # 0 si se cumple la condición
+# Sin entrada: el slurp falso la lee, y una terminal abierta lo dejaría esperando.
+run() { : > "$log"; HOME=$work/home XDG_CONFIG_HOME=$work/home/.config PATH="$bin:/usr/bin:/bin" LOG=$log sh "$script" "$@" < /dev/null; }
 saved() { find "$work/home/Imágenes/Capturas de pantalla" -name 'Captura *.png' 2>/dev/null | wc -l; }
 
 run region
 check "región: recorta lo elegido" "$(grep -c '^grim -g 10,20 300x200 ' "$log" | grep -qx 1; echo $?)"
-check "región: se guarda en Imágenes/Capturas de pantalla" "$([ "$(saved)" = 1 ]; echo $?)"
+check "región: se guarda en Imágenes/Capturas de pantalla" "$(holds [ "$(saved)" = 1 ])"
 file=$(find "$work/home/Imágenes/Capturas de pantalla" -name '*.png' | head -1)
 check "región: copia la imagen" "$(grep -q '^wl-copy --type image/png PNG$' "$log"; echo $?)"
 check "región: el shell muestra la miniatura" "$(grep -qF "quickshell --path $work/home/.config/quickshell/minimal-desktop ipc call screenshot preview $file" "$log"; echo $?)"
@@ -41,15 +43,16 @@ run window
 check "ventana: ofrece las ventanas visibles de cada monitor" "$(printf '0,30 800x600\n2560,30 400x300\n' | cmp -s - "$log.slurp-in"; echo $?)"
 check "ventana: slurp elige entre ellas" "$(grep -q '^slurp -r' "$log"; echo $?)"
 check "ventana: recorta la elegida" "$(grep -q '^grim -g 10,20 300x200 ' "$log"; echo $?)"
-check "dos capturas, dos archivos" "$([ "$(saved)" = 3 ]; echo $?)"
+check "dos capturas, dos archivos" "$(holds [ "$(saved)" = 3 ])"
 
 : > "$log"
-HOME=$work/home XDG_CONFIG_HOME=$work/home/.config PATH="$bin:/usr/bin:/bin" LOG=$log SLURP_CANCEL=1 sh "$script" region
+HOME=$work/home XDG_CONFIG_HOME=$work/home/.config PATH="$bin:/usr/bin:/bin" LOG=$log SLURP_CANCEL=1 sh "$script" region < /dev/null
 check "cancelar sale bien" "$?"
 check "cancelar no copia, no guarda ni avisa" "$(! grep -qE '^(grim|wl-copy|quickshell)' "$log" && [ "$(saved)" = 3 ]; echo $?)"
 
 run nada 2>/dev/null
-check "un modo desconocido es un error" "$([ $? = 2 ]; echo $?)"
+status=$?
+check "un modo desconocido es un error" "$(holds [ "$status" = 2 ])"
 
 echo "$([ "$failures" = 0 ] && echo "screenshot: todo correcto" || echo "screenshot: $failures fallos")"
 [ "$failures" = 0 ]
