@@ -29,8 +29,14 @@ case "${1:-}" in
         ;;
 esac
 
-pictures=$(xdg-user-dir PICTURES 2>/dev/null || true)
-[ -n "$pictures" ] && [ "$pictures" != "$HOME" ] || pictures=$HOME/Pictures
+# The Pictures folder from user-dirs.dirs, as xdg-user-dir reads it (which may
+# not be installed); without it, ~/Pictures.
+XDG_PICTURES_DIR=""
+dirs=${XDG_CONFIG_HOME:-$HOME/.config}/user-dirs.dirs
+# shellcheck disable=SC1090
+[ -r "$dirs" ] && . "$dirs"
+pictures=${XDG_PICTURES_DIR:-$HOME/Pictures}
+[ "$pictures" != "$HOME" ] || pictures=$HOME/Pictures
 folder=$pictures/Capturas\ de\ pantalla
 mkdir -p "$folder"
 
