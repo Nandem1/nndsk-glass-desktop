@@ -161,7 +161,7 @@ Hyprland no dibuja su texto ni su logo de fondo (`misc.disable_splash_rendering`
 
 ## Capturas de pantalla
 
-El módulo `config/minimal-screenshots.lua` está preparado para cargarse después de los atajos de CachyOS al migrar. `Print` abre Slurp para seleccionar una región. `Super+Print` captura el monitor enfocado. Grim escribe la imagen y wl-clipboard la publica como PNG solo al terminar. Cancelar con Esc conserva el contenido anterior del portapapeles.
+El módulo `config/minimal-screenshots.lua` está preparado para cargarse después de los atajos de CachyOS al migrar. `Print` abre Slurp para seleccionar una región. `Super+Print` captura el monitor enfocado. `Shift+Print` ofrece a Slurp las ventanas de los espacios visibles de cada monitor y captura la que se pulsa. Grim escribe la imagen en `Imágenes/Capturas de pantalla` (la carpeta de `xdg-user-dir PICTURES`, o `~/Pictures`), con un nombre por fecha y hora, y wl-clipboard la publica como PNG solo al terminar. Después el script pide al shell la miniatura (`ipc call screenshot show`, `ScreenshotPreview.qml`): vidrio abajo a la derecha, un clic abre la imagen, arrastrarla la entrega como archivo y se va a los 6 s salvo con el puntero encima. Cancelar con Esc no guarda nada y conserva el contenido anterior del portapapeles (`tests/screenshot`).
 
 En Hyprland anidado se verificaron el registro de los dos atajos, la captura del monitor, una captura de geometría controlada y la cancelación real del selector. Queda por probar la selección manual y los atajos físicos al activar el perfil habitual.
 

@@ -14,6 +14,7 @@ local layers = {
     "minimal-desktop-tooltip",
     "minimal-desktop-dock",
     "minimal-desktop-dockmenu",
+    "minimal-desktop-screenshot",
 }
 
 -- ignore_alpha keeps the space around and between the surfaces clear.

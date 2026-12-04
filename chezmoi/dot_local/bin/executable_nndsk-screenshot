@@ -1,4 +1,7 @@
 #!/bin/sh
+# Captura de pantalla: región, pantalla con el foco o una ventana elegida con un
+# clic. La copia al portapapeles, la guarda en Imágenes/Capturas de pantalla y
+# pide al shell la miniatura. Cancelar no deja nada (tests/screenshot).
 set -eu
 
 case "${1:-}" in
@@ -11,16 +14,40 @@ case "${1:-}" in
         output=$(hyprctl monitors -j | jq -er 'first(.[] | select(.focused) | .name)')
         set -- -o "$output"
         ;;
+    window)
+        # Windows on the workspaces shown on each monitor, special ones included.
+        visible=$(hyprctl monitors -j | jq -c '[.[] | .activeWorkspace.id, .specialWorkspace.id | select(. != 0)]')
+        geometry=$(hyprctl clients -j |
+            jq -r --argjson shown "$visible" '.[] | select(.mapped and (.hidden | not) and (.workspace.id | IN($shown[])))
+                | "\(.at[0]),\(.at[1]) \(.size[0])x\(.size[1])"' | slurp -r) || exit 0
+        [ -n "$geometry" ] || exit 0
+        set -- -g "$geometry"
+        ;;
     *)
-        printf '%s\n' 'Uso: nndsk-screenshot region|monitor' >&2
+        printf '%s\n' 'Uso: nndsk-screenshot region|monitor|window' >&2
         exit 2
         ;;
 esac
 
+pictures=$(xdg-user-dir PICTURES 2>/dev/null || true)
+[ -n "$pictures" ] && [ "$pictures" != "$HOME" ] || pictures=$HOME/Pictures
+folder=$pictures/Capturas\ de\ pantalla
+mkdir -p "$folder"
+
 # Publish only after grim finishes, so canceling or failing preserves the clipboard.
-image=$(mktemp)
-trap 'unlink "$image"' EXIT
+image=$(mktemp "$folder/.captura.XXXXXX")
+trap 'rm -f "$image"' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 grim "$@" "$image"
-wl-copy --type image/png < "$image"
+
+name=$folder/Captura\ $(date '+%Y-%m-%d %H.%M.%S')
+file=$name.png
+count=2
+while [ -e "$file" ]; do
+    file="$name ($count).png"
+    count=$((count + 1))
+done
+mv "$image" "$file"
+wl-copy --type image/png < "$file"
+quickshell --path "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/minimal-desktop" ipc call screenshot show "$file" >/dev/null 2>&1 || :

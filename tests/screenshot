@@ -1,0 +1,55 @@
+#!/bin/sh
+# Prueba nndsk-screenshot con grim, slurp, hyprctl, wl-copy y quickshell falsos:
+# guarda en Imágenes, copia, avisa al shell y, al cancelar, no deja nada.
+set -u
+repo=$(cd "$(dirname "$0")/.." && pwd)
+work=$(mktemp -d -t nndsk-screenshot-test.XXXXXX)
+trap 'rm -rf "$work"' EXIT
+script=$repo/chezmoi/dot_local/bin/executable_nndsk-screenshot
+bin=$work/bin
+log=$work/log
+mkdir -p "$bin" "$work/home/.config" "$work/home/Imágenes"
+printf 'XDG_PICTURES_DIR="$HOME/Imágenes"\n' > "$work/home/.config/user-dirs.dirs"
+
+fake() { printf '#!/bin/sh\n%s\n' "$2" > "$bin/$1"; chmod +x "$bin/$1"; }
+fake grim 'echo "grim $*" >> "$LOG"; eval "out=\${$#}"; printf PNG > "$out"'
+fake slurp 'echo "slurp $*" >> "$LOG"; [ -n "${SLURP_CANCEL:-}" ] && exit 1; cat > "$LOG.slurp-in"; echo "10,20 300x200"'
+fake wl-copy 'echo "wl-copy $* $(cat)" >> "$LOG"'
+fake quickshell 'echo "quickshell $*" >> "$LOG"'
+fake hyprctl 'case "$*" in
+  "monitors -j") echo "[{\"name\":\"DP-1\",\"focused\":true,\"activeWorkspace\":{\"id\":1},\"specialWorkspace\":{\"id\":0}},{\"name\":\"HDMI-A-1\",\"focused\":false,\"activeWorkspace\":{\"id\":4},\"specialWorkspace\":{\"id\":0}}]" ;;
+  "clients -j") echo "[{\"at\":[0,30],\"size\":[800,600],\"workspace\":{\"id\":1},\"hidden\":false,\"mapped\":true},{\"at\":[2560,30],\"size\":[400,300],\"workspace\":{\"id\":4},\"hidden\":false,\"mapped\":true},{\"at\":[9,9],\"size\":[9,9],\"workspace\":{\"id\":2},\"hidden\":false,\"mapped\":true}]" ;;
+esac'
+
+failures=0
+check() { if [ "$2" = 0 ]; then echo "ok   $1"; else echo "FALLA $1"; failures=$((failures + 1)); fi; }
+run() { : > "$log"; HOME=$work/home XDG_CONFIG_HOME=$work/home/.config PATH="$bin:/usr/bin:/bin" LOG=$log sh "$script" "$@"; }
+saved() { find "$work/home/Imágenes/Capturas de pantalla" -name 'Captura *.png' 2>/dev/null | wc -l; }
+
+run region
+check "región: recorta lo elegido" "$(grep -c '^grim -g 10,20 300x200 ' "$log" | grep -qx 1; echo $?)"
+check "región: se guarda en Imágenes/Capturas de pantalla" "$([ "$(saved)" = 1 ]; echo $?)"
+file=$(find "$work/home/Imágenes/Capturas de pantalla" -name '*.png' | head -1)
+check "región: copia la imagen" "$(grep -q '^wl-copy --type image/png PNG$' "$log"; echo $?)"
+check "región: el shell muestra la miniatura" "$(grep -qF "quickshell --path $work/home/.config/quickshell/minimal-desktop ipc call screenshot show $file" "$log"; echo $?)"
+
+run monitor
+check "pantalla: la del foco" "$(grep -q '^grim -o DP-1 ' "$log"; echo $?)"
+
+sleep 1   # nombres por segundo: la segunda captura no pisa la primera
+run window
+check "ventana: ofrece las ventanas visibles de cada monitor" "$(printf '0,30 800x600\n2560,30 400x300\n' | cmp -s - "$log.slurp-in"; echo $?)"
+check "ventana: slurp elige entre ellas" "$(grep -q '^slurp -r' "$log"; echo $?)"
+check "ventana: recorta la elegida" "$(grep -q '^grim -g 10,20 300x200 ' "$log"; echo $?)"
+check "dos capturas, dos archivos" "$([ "$(saved)" = 3 ]; echo $?)"
+
+: > "$log"
+HOME=$work/home XDG_CONFIG_HOME=$work/home/.config PATH="$bin:/usr/bin:/bin" LOG=$log SLURP_CANCEL=1 sh "$script" region
+check "cancelar sale bien" "$?"
+check "cancelar no copia, no guarda ni avisa" "$(! grep -qE '^(grim|wl-copy|quickshell)' "$log" && [ "$(saved)" = 3 ]; echo $?)"
+
+run nada 2>/dev/null
+check "un modo desconocido es un error" "$([ $? = 2 ]; echo $?)"
+
+echo "$([ "$failures" = 0 ] && echo "screenshot: todo correcto" || echo "screenshot: $failures fallos")"
+[ "$failures" = 0 ]

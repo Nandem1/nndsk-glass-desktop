@@ -42,6 +42,7 @@ jobs:
           tests/outside-close
           tests/calendar
           tests/calculator
+          tests/screenshot
           tests/shell-load
           tests/greeter-session
           tests/hyprglass-loader

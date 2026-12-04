@@ -51,6 +51,17 @@ ShellRoot {
         onTriggered: Quickshell.watchFiles = true
     }
 
+    ScreenshotPreview {
+        id: screenshotPreview
+        palette: theme
+    }
+
+    // nndsk-screenshot, después de guardar la captura.
+    IpcHandler {
+        target: "screenshot"
+        function show(path: string): void { screenshotPreview.show(path) }
+    }
+
     IpcHandler {
         target: "launcher"
         function toggle(): void { launcher.toggle() }
