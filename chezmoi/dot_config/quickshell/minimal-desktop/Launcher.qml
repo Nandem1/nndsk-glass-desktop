@@ -38,10 +38,13 @@ PanelWindow {
     }
 
     function findApplications(text) {
-        const query = text.trim().toLocaleLowerCase()
-        if (!query)
-            return []
+        return text.trim() ? matching(text).slice(0, resultLimit) : []
+    }
 
+    // Todas las apps que coinciden, primero las que empiezan por lo escrito.
+    // También la usa la lista de aplicaciones (AppGrid).
+    function matching(text) {
+        const query = text.trim().toLocaleLowerCase()
         const words = query.split(/\s+/)
         const matches = DesktopEntries.applications.values.filter(entry => {
             const description = [entry.name, entry.genericName, ...entry.keywords].join(" ").toLocaleLowerCase()
@@ -52,7 +55,7 @@ PanelWindow {
             const secondPrefix = second.name.toLocaleLowerCase().startsWith(query)
             return Number(secondPrefix) - Number(firstPrefix) || first.name.localeCompare(second.name)
         })
-        return matches.slice(0, resultLimit)
+        return matches
     }
 
     function moveSelection(delta) {

@@ -28,4 +28,13 @@ for _, namespace in ipairs(layers) do
     })
 end
 
+-- The application grid (Super+G) is a uniform whole-screen veil: a plain blur
+-- rule has no edge to cut, so it blurs with or without HyprGlass (which gives it
+-- the nndsk-veil preset in minimal-hyprglass.lua, not the glass one).
+hl.layer_rule({
+    name = "minimal-desktop-apps-blur",
+    match = { namespace = "^minimal-desktop-apps$" },
+    blur = true,
+})
+
 return layers

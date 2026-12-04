@@ -63,6 +63,7 @@ if [ "$failures" = 0 ]; then
     ipc screenshot "$(sed -n 's/.*ipc call screenshot \([a-z]*\) .*/\1/p' "$repo/chezmoi/dot_local/bin/executable_nndsk-screenshot")" "/tmp/una captura.png"
     check "nndsk-screenshot llega al shell" $?
     ipc shortcuts toggle && ipc shortcuts toggle; check "atiende la hoja de atajos" $?
+    ipc apps toggle && ipc apps toggle; check "atiende la lista de aplicaciones" $?
 
     # Un aviso de 1 s debe expirar (motivo 1) aunque sigan llegando otros.
     DBUS_SESSION_BUS_ADDRESS=$(cat "$work/bus"); export DBUS_SESSION_BUS_ADDRESS

@@ -108,9 +108,12 @@ glass.preset("nndsk-veil", {
     glass_opacity = 1.0,
     bevel_strength = 0.0,
 })
-glass.layer("minimal-desktop-notification-scrim", {
-    preset = "nndsk-veil",
-    mask_mode = "alpha",
-    mask_threshold = 0.01,
-    mask_feather = 0.40,
-})
+-- The same veil, whole-screen, behind the application grid (Super+G).
+for _, namespace in ipairs({ "minimal-desktop-notification-scrim", "minimal-desktop-apps" }) do
+    glass.layer(namespace, {
+        preset = "nndsk-veil",
+        mask_mode = "alpha",
+        mask_threshold = 0.01,
+        mask_feather = 0.40,
+    })
+end

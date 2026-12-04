@@ -72,6 +72,18 @@ ShellRoot {
         function toggle(): void { shortcutSheet.toggle() }
     }
 
+    AppGrid {
+        id: appGrid
+        palette: theme
+        launcher: launcher
+        dock: dockModel
+    }
+
+    IpcHandler {
+        target: "apps"
+        function toggle(): void { appGrid.toggle() }
+    }
+
     IpcHandler {
         target: "launcher"
         function toggle(): void { launcher.toggle() }

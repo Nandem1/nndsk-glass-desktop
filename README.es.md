@@ -16,7 +16,7 @@ escritorio completo.
 ## Qué incluye
 
 - **Shell** (Quickshell/QML): barra superior con espacios de trabajo, CPU, GPU y
-  RAM, bandeja, volumen y hora; un Dock con apps fijadas; Spotlight; centro de
+  RAM, bandeja, volumen y hora; un Dock con apps fijadas; Spotlight; todas las apps en cuadrícula; centro de
   control con lo que suena; notificaciones con historial; selector de ventanas; historial del
   portapapeles; selector de fondos; menú de sesión.
 - **Iconos de bandeja de Wine y apps antiguas** (Battle.net, launchers de juegos) en la barra, junto a Steam y Discord, con `nndsk tray`, el puente propio del perfil entre XEmbed y StatusNotifierItem.
@@ -73,6 +73,7 @@ y `./nndsk`. Detalles, opciones de texto y cada paso por separado:
 | Super+X · Super+A | Centro de control · Notificaciones |
 | Super+V · Super+Shift+W | Portapapeles · Fondos |
 | Super+L · Super+Alt+C | Bloquear · Menú de sesión |
+| Super+G | Todas las aplicaciones, como Launchpad: escribe para filtrar, clic derecho ancla al Dock |
 | Super+F1 | Hoja de atajos: todos los atajos del perfil y los tuyos con descripción |
 | Impr · Super+Impr · Shift+Impr | Captura de una región · del monitor · de una ventana (clic en ella); se guarda en Imágenes/Capturas de pantalla, se copia y deja una miniatura que se abre o se arrastra |
 
