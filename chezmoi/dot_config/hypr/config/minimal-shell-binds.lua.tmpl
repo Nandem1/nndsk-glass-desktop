@@ -4,6 +4,7 @@ local replace, shell = common.replace, common.shell
 
 replace("SUPER + Space", shell("launcher", "toggle"), { description = "Escritorio: Spotlight" })
 replace("SUPER + G", shell("apps", "toggle"), { description = "Escritorio: Todas las aplicaciones" })
+replace("SUPER + CONTROL + Up", shell("overview", "toggle"), { description = "Escritorio: Todas las ventanas" })
 replace("SUPER + L", hl.dsp.exec_cmd("exec loginctl lock-session"), { description = "Escritorio: Bloquear la pantalla" })
 {{- if eq .switcher.modifier "ALT" }}
 replace("SUPER + Tab", hl.dsp.window.cycle_next())

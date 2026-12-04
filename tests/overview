@@ -1,0 +1,80 @@
+#!/bin/sh
+# Prueba OverviewLayout.qml (dónde va cada ventana en la vista de todas las
+# ventanas) con el motor de QML, sin pantalla.
+set -u
+repo=$(cd "$(dirname "$0")/.." && pwd)
+qml=${QML:-/usr/lib/qt6/bin/qml}
+[ -x "$qml" ] || qml=$(command -v qml || true)
+[ -n "$qml" ] || { echo "overview: falta qml (qt6-declarative)"; exit 2; }
+work=$(mktemp -d -t nndsk-overview-test.XXXXXX)
+trap 'rm -rf "$work"' EXIT
+cat > "$work/test.qml" <<QML
+import QtQuick
+import "file:$repo/chezmoi/dot_config/quickshell/minimal-desktop"
+
+Item {
+    id: test
+    property int failures: 0
+    function check(name, ok, detail) {
+        if (ok) { console.log("ok   " + name) }
+        else { console.log("FALLA " + name + ": " + JSON.stringify(detail)); failures++ }
+    }
+    function inside(r, area) {
+        return r.x >= area.x - 0.5 && r.y >= area.y - 0.5
+            && r.x + r.width <= area.x + area.width + 0.5 && r.y + r.height <= area.y + area.height + 0.5
+    }
+    function overlap(a, b) {
+        return a.x < b.x + b.width - 0.5 && b.x < a.x + a.width - 0.5
+            && a.y < b.y + b.height - 0.5 && b.y < a.y + a.height - 0.5
+    }
+    function ratio(r) { return r.width / r.height }
+
+    property var layout: OverviewLayout { gap: 40 }
+
+    Component.onCompleted: {
+        const area = { x: 100, y: 150, width: 1720, height: 800 }
+
+        check("sin ventanas", layout.arrange([], area).length === 0, "")
+        // La capa mide 0 un momento al mostrarse: sin sitio, ningún rectángulo y sin error.
+        let tiny = null
+        try { tiny = layout.arrange([{ width: 800, height: 600 }, { width: 800, height: 600 }], { x: 60, y: 60, width: 1, height: 1 }) } catch (e) { tiny = String(e) }
+        check("sin sitio, nada y sin error", Array.isArray(tiny) && tiny.length === 0, tiny)
+
+        const one = layout.arrange([{ width: 800, height: 600 }], area)
+        check("una ventana pequeña no crece", one[0].width === 800 && one[0].height === 600, one)
+        check("y va centrada", Math.abs(one[0].x + 400 - 960) < 1 && Math.abs(one[0].y + 300 - 550) < 1, one)
+
+        const big = layout.arrange([{ width: 1920, height: 1040 }], area)
+        check("una grande se reduce y cabe", inside(big[0], area) && Math.abs(ratio(big[0]) - 1920 / 1040) < 0.01, big)
+
+        const windows = [
+            { width: 940, height: 1030 }, { width: 940, height: 500 }, { width: 940, height: 500 },
+            { width: 1200, height: 800 }, { width: 600, height: 900 }
+        ]
+        const five = layout.arrange(windows, area)
+        check("cinco: una por ventana", five.length === 5, five.length)
+        check("cinco: dentro del área", five.every(r => inside(r, area)), five)
+        let apart = true
+        for (let i = 0; i < 5; i++)
+            for (let j = i + 1; j < 5; j++)
+                apart = apart && !overlap(five[i], five[j])
+        check("cinco: sin solaparse", apart, five)
+        check("cinco: conservan la proporción", five.every((r, i) => Math.abs(ratio(r) - windows[i].width / windows[i].height) < 0.01), five)
+        check("cinco: en dos filas", new Set(five.map(r => Math.round(r.y + r.height / 2))).size <= 3, five)
+
+        const wide = layout.arrange([{ width: 1900, height: 500 }, { width: 1900, height: 500 }], area)
+        check("dos muy anchas, una sobre otra", wide[0].y + wide[0].height <= wide[1].y + 0.5, wide)
+
+        const tall = layout.arrange([{ width: 500, height: 1000 }, { width: 500, height: 1000 }], area)
+        check("dos altas, lado a lado", Math.abs(tall[0].y - tall[1].y) < 1 && tall[0].x + tall[0].width <= tall[1].x + 0.5, tall)
+
+        const many = layout.arrange(new Array(9).fill({ width: 1000, height: 700 }), area)
+        check("nueve iguales, en tres filas", new Set(many.map(r => Math.round(r.y))).size === 3, many)
+
+        console.log(failures ? "overview: " + failures + " fallos" : "overview: todo correcto")
+        Qt.exit(failures ? 1 : 0)
+    }
+}
+QML
+QT_QPA_PLATFORM=offscreen QT_FORCE_STDERR_LOGGING=1 timeout 30 "$qml" "$work/test.qml" 2>&1 | sed 's/^qml: //' | tee "$work/log"
+grep -q "overview: todo correcto" "$work/log"

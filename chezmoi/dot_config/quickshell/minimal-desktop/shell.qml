@@ -84,6 +84,16 @@ ShellRoot {
         function toggle(): void { appGrid.toggle() }
     }
 
+    Overview {
+        id: overview
+        palette: theme
+    }
+
+    IpcHandler {
+        target: "overview"
+        function toggle(): void { overview.toggle() }
+    }
+
     IpcHandler {
         target: "launcher"
         function toggle(): void { launcher.toggle() }

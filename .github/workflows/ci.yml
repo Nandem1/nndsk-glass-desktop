@@ -44,6 +44,7 @@ jobs:
           tests/calculator
           tests/screenshot
           tests/shortcuts
+          tests/overview
           tests/shell-load
           tests/greeter-session
           tests/hyprglass-loader
