@@ -3,11 +3,10 @@ import QtQuick.Controls
 import Quickshell
 import Quickshell.Wayland
 
-// Lista de aplicaciones a pantalla completa (Super+G), como Launchpad: todas las
-// apps en orden alfabético sobre el escritorio desenfocado. Escribir filtra con
-// la búsqueda de Spotlight; flechas e Intro eligen; Esc o un clic en el fondo
-// cierran; clic derecho ancla al Dock. El fondo es el velo del centro de
-// notificaciones (nndsk-veil en minimal-hyprglass.lua).
+// Todas las aplicaciones (Super+G), como la vista de apps del macOS actual: un
+// panel de vidrio centrado con las apps en orden alfabético. Escribir filtra con
+// la búsqueda de Spotlight; flechas e Intro eligen; Esc o un clic fuera
+// cierran; clic derecho ancla al Dock.
 PanelWindow {
     id: grid
 
@@ -15,9 +14,10 @@ PanelWindow {
     required property Launcher launcher
     property DockModel dock: null
     readonly property var apps: launcher.matching(search.text)
-    readonly property int cellWidth: 156
-    readonly property int cellHeight: 148
-    readonly property int columns: Math.max(1, Math.min(7, Math.floor(((screen?.width ?? 1280) - 160) / cellWidth)))
+    readonly property int cellWidth: 128
+    readonly property int cellHeight: 120
+    readonly property int columns: Math.max(3, Math.min(6, Math.floor(((screen?.width ?? 1280) - 200) / cellWidth)))
+    readonly property int rows: Math.max(2, Math.min(4, Math.floor(((screen?.height ?? 900) - 360) / cellHeight)))
     property int selectedIndex: 0
 
     function toggle(requestedScreen) {
@@ -57,17 +57,18 @@ PanelWindow {
 
     visible: false
     color: "transparent"
-    anchors { top: true; bottom: true; left: true; right: true }
     exclusionMode: ExclusionMode.Ignore
+    implicitWidth: columns * cellWidth + 40
+    implicitHeight: view.y + view.height + 20
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "minimal-desktop-apps"
     WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
-    // Velo; un clic en él cierra.
-    Rectangle {
-        anchors.fill: parent
-        color: grid.palette.scrim
-        TapHandler { onTapped: grid.close() }
+    OutsideClose { panel: grid }
+
+    GlassSurface {
+        palette: grid.palette
+        radius: grid.palette.cardRadius
     }
 
     Item {
@@ -77,13 +78,13 @@ PanelWindow {
         ParallelAnimation {
             id: appear
             NumberAnimation { target: content; property: "opacity"; from: 0; to: 1; duration: 200; easing.type: Easing.OutCubic }
-            NumberAnimation { target: content; property: "scale"; from: 1.05; to: 1; duration: 260; easing.type: Easing.OutCubic }
+            NumberAnimation { target: content; property: "scale"; from: 0.97; to: 1; duration: 260; easing.type: Easing.OutCubic }
         }
 
         Rectangle {
             id: field
             anchors.horizontalCenter: parent.horizontalCenter
-            y: grid.palette.barHeight + 48
+            y: 20
             width: 320
             height: 36
             radius: height / 2
@@ -94,7 +95,7 @@ PanelWindow {
             TextField {
                 id: search
                 anchors.fill: parent
-                leftPadding: 16
+                leftPadding: 36
                 rightPadding: 16
                 background: null
                 color: grid.palette.textPrimary
@@ -102,7 +103,6 @@ PanelWindow {
                 selectedTextColor: grid.palette.surface
                 font.family: grid.palette.fontFamily
                 font.pixelSize: 15
-                horizontalAlignment: TextInput.AlignHCenter
                 onTextChanged: {
                     grid.selectedIndex = 0
                     view.positionViewAtBeginning()
@@ -117,12 +117,11 @@ PanelWindow {
                 Keys.onEnterPressed: grid.launch(grid.apps[grid.selectedIndex])
             }
 
-            // «Buscar» con lupa mientras está vacío (Qt oculta el texto de ayuda
-            // centrado al tener el foco).
+            // Lupa siempre; «Buscar» mientras está vacío.
             Row {
-                anchors.centerIn: parent
-                spacing: 7
-                visible: search.text.length === 0
+                x: 14
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 8
 
                 Canvas {
                     anchors.verticalCenter: parent.verticalCenter
@@ -143,6 +142,7 @@ PanelWindow {
                 }
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
+                    visible: search.text.length === 0
                     text: qsTr("Buscar")
                     color: grid.palette.textSecondary
                     font.family: grid.palette.fontFamily
@@ -154,7 +154,7 @@ PanelWindow {
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.top: field.bottom
-            anchors.topMargin: 48
+            anchors.topMargin: 40
             visible: grid.apps.length === 0
             text: qsTr("Sin aplicaciones encontradas")
             color: grid.palette.textSecondary
@@ -164,13 +164,11 @@ PanelWindow {
 
         GridView {
             id: view
-            // Solo filas enteras entre la búsqueda y el Dock.
-            readonly property real room: grid.height - (field.y + field.height + 40) - 120
             anchors.top: field.bottom
-            anchors.topMargin: 40
+            anchors.topMargin: 16
             anchors.horizontalCenter: parent.horizontalCenter
             width: grid.columns * grid.cellWidth
-            height: Math.max(1, Math.floor(room / grid.cellHeight)) * grid.cellHeight
+            height: grid.rows * grid.cellHeight
             cellWidth: grid.cellWidth
             cellHeight: grid.cellHeight
             clip: true
@@ -189,7 +187,7 @@ PanelWindow {
                 Rectangle {
                     anchors.fill: parent
                     anchors.margins: 6
-                    radius: grid.palette.cardRadius
+                    radius: grid.palette.menuRadius
                     color: grid.palette.stroke
                     opacity: cell.index === grid.selectedIndex || hover.hovered ? 0.55 : 0
                     Behavior on opacity { NumberAnimation { duration: 120 } }
@@ -198,9 +196,9 @@ PanelWindow {
                 Image {
                     id: icon
                     anchors.horizontalCenter: parent.horizontalCenter
-                    y: 18
-                    width: 72
-                    height: 72
+                    y: 14
+                    width: 60
+                    height: 60
                     sourceSize.width: width * 2
                     sourceSize.height: height * 2
                     fillMode: Image.PreserveAspectFit
@@ -212,7 +210,7 @@ PanelWindow {
                     anchors.top: icon.bottom
                     anchors.topMargin: 10
                     anchors.horizontalCenter: parent.horizontalCenter
-                    width: parent.width - 20
+                    width: parent.width - 16
                     horizontalAlignment: Text.AlignHCenter
                     text: cell.modelData.name
                     elide: Text.ElideRight
@@ -220,7 +218,7 @@ PanelWindow {
                     wrapMode: Text.Wrap
                     color: grid.palette.textPrimary
                     font.family: grid.palette.fontFamily
-                    font.pixelSize: 13
+                    font.pixelSize: 12
                 }
 
                 HoverHandler { id: hover }

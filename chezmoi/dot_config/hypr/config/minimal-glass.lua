@@ -16,6 +16,7 @@ local layers = {
     "minimal-desktop-dockmenu",
     "minimal-desktop-screenshot",
     "minimal-desktop-shortcuts",
+    "minimal-desktop-apps",
 }
 
 -- ignore_alpha keeps the space around and between the surfaces clear.
@@ -27,14 +28,5 @@ for _, namespace in ipairs(layers) do
         ignore_alpha = 0.15,
     })
 end
-
--- The application grid (Super+G) is a uniform whole-screen veil: a plain blur
--- rule has no edge to cut, so it blurs with or without HyprGlass (which gives it
--- the nndsk-veil preset in minimal-hyprglass.lua, not the glass one).
-hl.layer_rule({
-    name = "minimal-desktop-apps-blur",
-    match = { namespace = "^minimal-desktop-apps$" },
-    blur = true,
-})
 
 return layers
