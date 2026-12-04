@@ -50,4 +50,4 @@ while [ -e "$file" ]; do
 done
 mv "$image" "$file"
 wl-copy --type image/png < "$file"
-quickshell --path "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/minimal-desktop" ipc call screenshot show "$file" >/dev/null 2>&1 || :
+quickshell --path "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/minimal-desktop" ipc call screenshot preview "$file" >/dev/null 2>&1 || :

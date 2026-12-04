@@ -62,8 +62,10 @@ Item {
             sourceSize.width: width
             sourceSize.height: height
             source: {
+                if (!visible)
+                    return ""
                 const entry = DesktopEntries.byId(card.player?.desktopEntry ?? "")
-                return Quickshell.iconPath(entry?.icon ?? "", "audio-x-generic")
+                return Quickshell.iconPath(entry?.icon || "audio-x-generic", "audio-x-generic")
             }
         }
     }

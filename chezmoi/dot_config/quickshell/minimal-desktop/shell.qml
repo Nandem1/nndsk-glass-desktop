@@ -59,7 +59,7 @@ ShellRoot {
     // nndsk-screenshot, después de guardar la captura.
     IpcHandler {
         target: "screenshot"
-        function show(path: string): void { screenshotPreview.show(path) }
+        function preview(path: string): void { screenshotPreview.show(path) }
     }
 
     IpcHandler {

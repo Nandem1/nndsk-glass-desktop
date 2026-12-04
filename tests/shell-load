@@ -57,6 +57,12 @@ if [ "$failures" = 0 ]; then
     silent hold; check "atiende hold" $?
     silent reload; check "atiende reload" $?
     loads 2; check "y recarga" $?
+    # Las llamadas de los guiones y atajos, como ellos las hacen (un nombre de
+    # función como «show» choca con «quickshell ipc show» y nunca llega).
+    ipc() { output=$(quickshell --path "$shell" ipc call "$@" 2>&1); [ -z "$output" ]; }
+    ipc screenshot "$(sed -n 's/.*ipc call screenshot \([a-z]*\) .*/\1/p' "$repo/chezmoi/dot_local/bin/executable_nndsk-screenshot")" "/tmp/una captura.png"
+    check "nndsk-screenshot llega al shell" $?
+    ipc shortcuts toggle && ipc shortcuts toggle; check "atiende la hoja de atajos" $?
 
     # Un aviso de 1 s debe expirar (motivo 1) aunque sigan llegando otros.
     DBUS_SESSION_BUS_ADDRESS=$(cat "$work/bus"); export DBUS_SESSION_BUS_ADDRESS
