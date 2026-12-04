@@ -34,11 +34,17 @@ La fuente de colores y medidas es [`chezmoi/.chezmoidata.toml`](../chezmoi/.chez
 
 `config/minimal-shell-binds.lua` se carga después de los atajos generales (`minimal-keys`). Super+Espacio abre Spotlight, Super+L solicita el bloqueo a logind y Super+Tab pasa a la ventana siguiente. Las teclas de volumen y silencio usan WirePlumber. Las multimedia usan Playerctl y requieren que la aplicación exponga MPRIS.
 
+**Hoja de atajos (Super+F1).** Cada atajo del perfil lleva una descripción («Grupo: acción», la opción `description` de `hl.bind`). `ShortcutSheet.qml` lee `hyprctl binds -j` al abrirse y muestra los que la tienen, también los del usuario en `user.lua`: lo que se ve es lo que Hyprland tiene cargado, no una lista aparte. Sin descripción, un atajo no sale (teclas multimedia, atajos de liberación). Los que comparten descripción van en una fila («Super Ctrl 1 … 5»). Con «code:N», hyprctl deja `key` vacía y da el número en `keycode`. La lógica está en `Shortcuts.qml` (`tests/shortcuts`). Se eligió F1 porque `/` necesita Shift en un teclado español.
+
 Se verificó que el módulo reemplaza los atajos sin duplicarlos. En un PipeWire privado, la salida de prueba subió del 30 al 35 %, volvió al 30 % y se silenció. Quedan por comprobar las teclas físicas, el micrófono y un reproductor con MPRIS. Las teclas de brillo quedan pendientes de un dispositivo y método compatibles.
 
 ## Aplicaciones abiertas desde el lanzador
 
 En una sesión UWSM, el lanzador abre cada aplicación con `uwsm app -- <id>.desktop`, en su propia unidad bajo `app-graphical.slice`. Antes las aplicaciones nacían dentro de `minimal-desktop-quickshell.service`. El 29 de noviembre, un reinicio del shell cerró así Dead by Daylight, Steam y Discord. Una prueba anidada verificó que la aplicación lanzada queda en su propia unidad y sigue viva al cerrarse Quickshell. Fuera de UWSM se usa el método de Quickshell.
+
+**Cuentas.** Si lo escrito es una cuenta («128*3», «1500 * 19%»), el resultado va primero; Intro o un clic lo copian con `wl-copy`. `Calculator.qml` analiza números, `+ - * / ^ %` y paréntesis por su cuenta, nunca con `eval` (`tests/calculator`).
+
+**Recientes.** `Launcher.launch` es el camino de Spotlight y de la vista de apps, y anota cada app en `~/.local/state/nndsk/recent-apps.json` (las 14 últimas). El Dock lanza por su cuenta y no las anota.
 
 **Regla de trabajo.** Los cambios se construyen y prueban en Hyprland anidado. Se aplican a la sesión real solo cuando el usuario lo indica o al reiniciar. Reiniciar `minimal-desktop-quickshell.service` cierra las aplicaciones abiertas antes de esta corrección.
 
@@ -69,6 +75,8 @@ Super+X, el atajo de Noctalia, o un clic en el volumen de la barra abren un pane
 - **Red:** solo el estado.
 
 No incluye Wi-Fi ni Bluetooth, porque el usuario no los usa en este equipo.
+
+Arriba, si hay un reproductor MPRIS con pista, va **lo que suena** (`NowPlaying.qml`): carátula, título, artista, progreso (con salto si el reproductor lo permite) y anterior, reproducir o pausar y siguiente. Elige el que suena; si ninguno, el último con pista. La posición se pide cada segundo solo mientras el panel se ve y algo suena. Probado en Hyprland anidado con un reproductor MPRIS falso en un bus propio; con un reproductor real, sin probar.
 
 Se probó en Hyprland anidado conectado a un PipeWire privado (`PIPEWIRE_RUNTIME_DIR`, estado y configuración propios, bus D-Bus aparte). WirePlumber tenía desactivados los monitores de ALSA, Bluetooth y cámaras, y los dispositivos eran nodos nulos. Se verificaron con `wpctl` el cambio de salida, el volumen y el silencio del micrófono. El PipeWire real quedó intacto durante la prueba, con un juego en marcha.
 
@@ -103,6 +111,14 @@ Tecla + Tab abre en el monitor activo una tira de vidrio con los iconos de las v
 El orden reciente lo lleva el propio selector al cambiar la ventana activa, porque `refreshToplevels()` es asíncrono. Los iconos salen del `appId` de Wayland, con la clase de Hyprland como respaldo. Hyprland avisa de que se soltó la tecla con un atajo de liberación que no la consume. El panel también lo detecta si tiene el teclado. Como el panel toma el teclado en exclusiva, se cancela solo tras 10 s sin actividad. El foco se aplica 40 ms después de cerrar, porque antes Hyprland lo devolvía a la ventana anterior. El puntero no cambia la selección: si el panel aparecía bajo el ratón, marcaba otro icono.
 
 Se probó en Hyprland anidado por IPC: un Alt+Tab, dos seguidos, Alt+Tab+Tab, Alt+Shift+Tab y Escape. `wtype` no dispara atajos de Hyprland, así que la liberación física de la tecla queda pendiente de una prueba manual.
+
+## Todas las aplicaciones
+
+Super+G abre, como la vista de apps de macOS 27 (referencia: captura del Mac del usuario), una cápsula de vidrio para buscar y debajo un panel de vidrio (`AppGrid.qml`, en la lista común de `minimal-glass.lua`). Arriba, las categorías de freedesktop.org agrupadas en píldoras (solo las que tienen apps); después las abiertas hace poco y una línea; luego todas en orden alfabético, en 7 columnas. Escribir filtra con la misma búsqueda de Spotlight (`Launcher.matching`). Clic derecho ancla al Dock. Probado en Hyprland anidado con HyprGlass; escribir y elegir con el teclado, sin probar a mano.
+
+## Todas las ventanas
+
+Super+Ctrl+↑, como Ctrl+↑ en macOS, abre `Overview.qml`: las ventanas del escritorio actual de ese monitor vuelan desde su sitio a la posición que les da `OverviewLayout.qml` (`tests/overview`), con su imagen en vivo (`ScreencopyView`) y las esquinas de `Theme.windowRadius`. Como en macOS 27, no hay velo: el panel pinta el fondo de pantalla (`CurrentWallpaper.qml` lee `hyprpaper.conf`) y arriba una franja esmerilada con los escritorios del monitor y un + (el siguiente vacío). La capa respeta las zonas de la barra y del Dock, que siguen a la vista. Un clic o Intro enfoca la ventana; el foco se aplica 40 ms después de cerrar, como en el selector. Probado en Hyprland anidado con tres ventanas y dos escritorios; la captura en vivo cuesta GPU mientras está abierta, sin medir.
 
 ## Detalle del monitor de sistema
 

@@ -143,3 +143,17 @@ Probado en Hyprland anidado con una página blanca con texto detrás: centro (do
 - **Shell.** Un aviso expira aunque lleguen otros: con un array como modelo se recreaban todas las tarjetas. Con hyprlock activo, pedir el bloqueo al shell lo cerraba: Hyprland lo rechaza y Quickshell 0.3.2 termina con un error de Wayland. `lock_cmd` de hypridle mira antes si hyprlock está activo (`tests/lock-command`). Probado en Hyprland anidado con PAM de prueba: bloqueo, repetición, hyprlock activo, bloqueo posterior y shell ausente.
 - **Publicación.** Solo el trabajo que publica el Release tiene permiso de escritura, y no compila nada. Sin probar hasta la próxima etiqueta.
 - Se quitó `NNDSK_OPAQUE_LAUNCHER`, que nadie usaba.
+
+## Lo que se echa de menos de macOS (v1.41)
+
+Elegido por el usuario el 3 de diciembre de 2026, con capturas de su Mac (macOS 27) como referencia para las dos vistas grandes.
+
+- **Spotlight hace cuentas.** «128*3» da el resultado primero; Intro lo copia. Sin `eval` (`tests/calculator`).
+- **Lo que suena** en el centro de control: carátula, progreso y botones (MPRIS).
+- **Capturas como en macOS.** Se guardan en `Imágenes/Capturas de pantalla` además de copiarse; Shift+Impr captura una ventana elegida con un clic; una miniatura de vidrio abajo a la derecha se abre o se arrastra. La primera versión nunca mostraba la miniatura: `ipc call screenshot show` choca con `quickshell ipc show`. Ahora `tests/shell-load` hace las llamadas como los guiones.
+- **Hoja de atajos (Super+F1).** Sale de `hyprctl binds -j`: todos los atajos del perfil llevan descripción, y los del usuario con descripción también aparecen.
+- **Todas las aplicaciones (Super+G):** cápsula de búsqueda y panel de vidrio con categorías, recientes y orden alfabético. Se probó a pantalla completa sobre un velo y el usuario lo corrigió con su captura: en macOS es un panel.
+- **Todas las ventanas (Super+Ctrl+↑):** como Mission Control, sobre el fondo de pantalla, sin velo, con la franja de escritorios arriba.
+- **Instalador:** `removeFile` y claves ordenadas con la biblioteca estándar; sin cambio de comportamiento.
+
+Todo se probó en Hyprland anidado en DP-3 con HOME, runtime y D-Bus propios (entorno de systemd comprobado antes y después). Sin probar a mano: Shift+Impr, arrastrar la miniatura, escribir en la vista de apps, el + de escritorios y el coste de GPU de la vista de ventanas.
