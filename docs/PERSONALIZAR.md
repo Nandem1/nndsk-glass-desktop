@@ -96,6 +96,8 @@ magnification = 1.6       # lupa al pasar el puntero (1 la desactiva; por defect
 Después, `nndsk --apply`. Las apps fijadas en el Dock se gestionan desde el
 propio Dock (clic derecho: «Mantener en el Dock» o «Quitar del Dock») y
 arrastrando una app desde Spotlight; se guardan en `~/.local/state/nndsk/dock.json`.
+Las apps abiertas hace poco, que encabezan la vista de apps (Super+G), están en
+`~/.local/state/nndsk/recent-apps.json`; borrarlo vacía esa fila.
 
 ## Rendimiento
 

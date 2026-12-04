@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import Quickshell
+import Quickshell.Io
 import Quickshell.Wayland
 
 PanelWindow {
@@ -89,11 +90,40 @@ PanelWindow {
         if (!entry)
             return
         closeLauncher()
+        remember(entry.id)
         dock?.bounce.start(entry.id, dock.apps)
         if (uwsm)
             Quickshell.execDetached(["uwsm", "app", "--", entry.id + ".desktop"])
         else
             entry.execute()
+    }
+
+    // Apps abiertas hace poco (desde aquí o desde la vista de apps), la última
+    // primero. Se guardan en ~/.local/state/nndsk/recent-apps.json.
+    property var recent: []
+    readonly property string recentFile: (Quickshell.env("XDG_STATE_HOME")
+                                          || (Quickshell.env("HOME") + "/.local/state")) + "/nndsk/recent-apps.json"
+
+    function remember(id) {
+        recent = [id, ...recent.filter(candidate => candidate !== id)].slice(0, 14)
+        // Crea la carpeta y escribe en un solo paso; el JSON va como argumento, no como código.
+        Quickshell.execDetached(["sh", "-c", "mkdir -p \"$(dirname \"$1\")\" && printf '%s\\n' \"$2\" > \"$1.tmp\" && mv \"$1.tmp\" \"$1\"",
+                                 "nndsk-recent", recentFile, JSON.stringify({ recent: recent })])
+    }
+
+    FileView {
+        path: launcher.recentFile
+        blockLoading: true
+        printErrors: false
+        onLoaded: {
+            try {
+                const data = JSON.parse(text())
+                if (Array.isArray(data.recent))
+                    launcher.recent = data.recent.filter(id => typeof id === "string")
+            } catch (error) {
+                // Archivo dañado: se empieza de cero.
+            }
+        }
     }
 
     visible: false
