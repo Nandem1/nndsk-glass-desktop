@@ -17,7 +17,7 @@ One installer takes a CachyOS *No Desktop* install to the full desktop.
 ## What you get
 
 - **Shell** (Quickshell/QML): top bar with workspaces, CPU/GPU/RAM, tray, volume
-  and clock; a Dock with pinned apps; Spotlight; control center; notifications
+  and clock; a Dock with pinned apps; Spotlight; control center with now playing; notifications
   with history; window switcher; clipboard history; wallpaper picker; session menu.
 - **Tray icons from Wine and older apps** (Battle.net, game launchers) in the bar next to Steam and Discord, through `nndsk tray`, the profile's own XEmbed-to-StatusNotifierItem bridge.
 - **Lock screen and login** with the same design: blurred wallpaper, clock,

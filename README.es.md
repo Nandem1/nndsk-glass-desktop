@@ -17,7 +17,7 @@ escritorio completo.
 
 - **Shell** (Quickshell/QML): barra superior con espacios de trabajo, CPU, GPU y
   RAM, bandeja, volumen y hora; un Dock con apps fijadas; Spotlight; centro de
-  control; notificaciones con historial; selector de ventanas; historial del
+  control con lo que suena; notificaciones con historial; selector de ventanas; historial del
   portapapeles; selector de fondos; menú de sesión.
 - **Iconos de bandeja de Wine y apps antiguas** (Battle.net, launchers de juegos) en la barra, junto a Steam y Discord, con `nndsk tray`, el puente propio del perfil entre XEmbed y StatusNotifierItem.
 - **Bloqueo y login** con el mismo diseño: fondo desenfocado, hora, avatar y

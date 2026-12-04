@@ -5,8 +5,8 @@ import Quickshell.Networking
 import Quickshell.Services.Pipewire
 import Quickshell.Wayland
 
-// Centro de control bajo el extremo derecho de la barra: salida de sonido,
-// micrófono y estado de la red. Sin Wi-Fi ni Bluetooth por decisión del usuario.
+// Centro de control bajo el extremo derecho de la barra: lo que suena, salida de
+// sonido, micrófono y estado de la red. Sin Wi-Fi ni Bluetooth por decisión del usuario.
 PanelWindow {
     id: center
 
@@ -263,6 +263,14 @@ PanelWindow {
         spacing: 8
         focus: true
         Keys.onEscapePressed: center.close()
+
+        NowPlaying {
+            id: nowPlaying
+            palette: center.palette
+            shown: center.visible
+            onRaised: center.close()
+        }
+        Rectangle { visible: nowPlaying.visible; width: parent.width; height: 1; color: center.palette.glassEdge }
 
         SectionTitle { text: qsTr("Sonido") }
         VolumeRow { node: center.sink }
