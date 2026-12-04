@@ -41,6 +41,7 @@ jobs:
           tests/dock-bounce
           tests/outside-close
           tests/calendar
+          tests/calculator
           tests/shell-load
           tests/greeter-session
           tests/hyprglass-loader

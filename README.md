@@ -61,7 +61,7 @@ and `./nndsk`. Details, text-mode options and every step on its own:
 
 | Keys | Action |
 | --- | --- |
-| Super+Space | Spotlight |
+| Super+Space | Spotlight: apps and quick maths ("128*3", Enter copies the result) |
 | Super+Return / E / W | Terminal / Files / Browser |
 | Super+Q / F | Close / Fullscreen |
 | Super+M | A window alone: centred card ↔ fill the screen |

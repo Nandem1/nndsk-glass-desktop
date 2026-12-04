@@ -9,6 +9,9 @@ PanelWindow {
     required property Theme palette
     readonly property int resultLimit: 7
     readonly property var results: findApplications(search.text)
+    // Resultado de una cuenta («128*3»): va primero, en la fila -1.
+    readonly property string answer: calculator.evaluate(search.text)
+    property Calculator calculator: Calculator {}
     property int selectedIndex: 0
     // Para anclar al Dock con clic derecho o arrastrando un resultado.
     property DockModel dock: null
@@ -53,8 +56,24 @@ PanelWindow {
     }
 
     function moveSelection(delta) {
-        if (results.length > 0)
-            selectedIndex = (selectedIndex + delta + results.length) % results.length
+        const first = answer ? -1 : 0
+        const count = results.length - first
+        if (count > 0)
+            selectedIndex = (selectedIndex - first + delta + count) % count + first
+    }
+
+    function activate() {
+        if (selectedIndex === -1)
+            copyAnswer()
+        else
+            launch(results[selectedIndex])
+    }
+
+    function copyAnswer() {
+        if (!answer)
+            return
+        Quickshell.execDetached(["wl-copy", "--", answer])
+        closeLauncher()
     }
 
     // Cada aplicación arranca en su propia unidad de systemd. Si no, nacería
@@ -115,13 +134,13 @@ PanelWindow {
             font.family: launcher.palette.fontFamily
             font.pixelSize: 20
             selectByMouse: true
-            onTextChanged: launcher.selectedIndex = 0
+            onTextChanged: launcher.selectedIndex = launcher.calculator.evaluate(text) ? -1 : 0
 
             Keys.onEscapePressed: launcher.closeLauncher()
             Keys.onUpPressed: launcher.moveSelection(-1)
             Keys.onDownPressed: launcher.moveSelection(1)
-            Keys.onReturnPressed: launcher.launch(launcher.results[launcher.selectedIndex])
-            Keys.onEnterPressed: launcher.launch(launcher.results[launcher.selectedIndex])
+            Keys.onReturnPressed: launcher.activate()
+            Keys.onEnterPressed: launcher.activate()
         }
 
         Text {
@@ -135,13 +154,75 @@ PanelWindow {
         }
 
         Text {
-            visible: search.text.trim().length > 0 && launcher.results.length === 0
+            visible: search.text.trim().length > 0 && launcher.results.length === 0 && !launcher.answer
             leftPadding: 10
             bottomPadding: 8
             text: qsTr("Sin aplicaciones encontradas")
             color: launcher.palette.textSecondary
             font.family: launcher.palette.fontFamily
             font.pixelSize: 14
+        }
+
+        // La cuenta: Intro o un clic copian el resultado.
+        Rectangle {
+            id: answerRow
+
+            visible: launcher.answer.length > 0
+            width: content.width
+            height: 52
+            radius: launcher.palette.rowRadius
+            color: launcher.selectedIndex === -1 ? launcher.palette.stroke : "transparent"
+            Accessible.name: launcher.answer
+            Accessible.role: Accessible.ListItem
+
+            Image {
+                id: answerIcon
+                anchors.left: parent.left
+                anchors.leftMargin: 10
+                anchors.verticalCenter: parent.verticalCenter
+                width: 22
+                height: 22
+                sourceSize.width: width
+                sourceSize.height: height
+                fillMode: Image.PreserveAspectFit
+                source: Quickshell.iconPath("org.gnome.Calculator", true)
+                        || Quickshell.iconPath("accessories-calculator", "application-x-executable")
+            }
+
+            Text {
+                anchors.left: answerIcon.right
+                anchors.leftMargin: 10
+                anchors.right: copyHint.left
+                anchors.rightMargin: 10
+                anchors.verticalCenter: parent.verticalCenter
+                text: "= " + launcher.answer
+                elide: Text.ElideRight
+                color: launcher.palette.textPrimary
+                font.family: launcher.palette.fontFamily
+                font.pixelSize: 22
+            }
+
+            Text {
+                id: copyHint
+                anchors.right: parent.right
+                anchors.rightMargin: 12
+                anchors.verticalCenter: parent.verticalCenter
+                text: qsTr("Intro para copiar")
+                color: launcher.palette.textSecondary
+                font.family: launcher.palette.fontFamily
+                font.pixelSize: 12
+            }
+
+            HoverHandler {
+                onHoveredChanged: {
+                    if (hovered)
+                        launcher.selectedIndex = -1
+                }
+            }
+
+            TapHandler {
+                onTapped: launcher.copyAnswer()
+            }
         }
 
         Repeater {

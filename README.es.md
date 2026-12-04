@@ -63,7 +63,7 @@ y `./nndsk`. Detalles, opciones de texto y cada paso por separado:
 
 | Teclas | Acción |
 | --- | --- |
-| Super+Espacio | Spotlight |
+| Super+Espacio | Spotlight: apps y cuentas («128*3», Intro copia el resultado) |
 | Super+Enter / E / W | Terminal / Archivos / Navegador |
 | Super+Q / F | Cerrar / Pantalla completa |
 | Super+M | Ventana sola: tarjeta centrada ↔ llenar la pantalla |
