@@ -46,6 +46,7 @@ jobs:
           tests/shortcuts
           tests/overview
           tests/shell-load
+          tests/window-icons
           tests/greeter-session
           tests/hyprglass-loader
           tests/lock-command

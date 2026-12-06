@@ -161,28 +161,24 @@ func runUpdate() error {
 	return nil
 }
 
-// runWindowIcon: nndsk window-icon --address A (o --pid N). Busca el icono de la
-// app de una ventana sin icono en el tema (juegos de Steam, de Wine, dentro de
-// gamescope…) por su proceso y sus hijos, y escribe la ruta de la imagen; sale con
-// error, sin escribir nada, si no lo encuentra. Con --address, el proceso se pide a
-// Hyprland. Los iconos de los .exe van a ~/.cache/nndsk/exe-icons.
+// runWindowIcon: nndsk window-icon --address A. Busca el icono de la app de una
+// ventana sin icono en el tema (juegos de Steam, de Wine, dentro de gamescope…):
+// pide a Hyprland el proceso de la ventana y mira ese proceso y sus hijos. Escribe
+// la ruta de la imagen, o sale con error sin escribir nada si no la encuentra. Los
+// iconos de los .exe van a ~/.cache/nndsk/exe-icons.
 func runWindowIcon(args []string) error {
 	flags := flag.NewFlagSet("window-icon", flag.ContinueOnError)
-	pid := flags.Int("pid", 0, "proceso de la ventana")
 	address := flags.String("address", "", "dirección de la ventana en Hyprland")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
-	if *address != "" {
-		socket := filepath.Join(os.Getenv("XDG_RUNTIME_DIR"), "hypr", os.Getenv("HYPRLAND_INSTANCE_SIGNATURE"), ".socket.sock")
-		found, err := exeicon.PidOfWindow(socket, *address)
-		if err != nil {
-			return err
-		}
-		*pid = found
+	if *address == "" {
+		return errors.New("uso: nndsk window-icon --address A")
 	}
-	if *pid <= 0 {
-		return errors.New("uso: nndsk window-icon --address A | --pid N")
+	socket := filepath.Join(os.Getenv("XDG_RUNTIME_DIR"), "hypr", os.Getenv("HYPRLAND_INSTANCE_SIGNATURE"), ".socket.sock")
+	pid, err := exeicon.PidOfWindow(socket, *address)
+	if err != nil {
+		return err
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
@@ -196,7 +192,7 @@ func runWindowIcon(args []string) error {
 	}
 	dataDirs := []string{xdg("XDG_DATA_HOME", filepath.Join(home, ".local/share"))}
 	dataDirs = append(dataDirs, filepath.SplitList(xdg("XDG_DATA_DIRS", "/usr/local/share:/usr/share"))...)
-	path, err := exeicon.ForWindow(*pid, exeicon.Sources{
+	path, err := exeicon.ForWindow(pid, exeicon.Sources{
 		Proc:     "/proc",
 		DataDirs: dataDirs,
 		SteamDirs: []string{
@@ -227,9 +223,8 @@ func run() error {
 		return nil
 	case "update":
 		return runUpdate()
-	case "window-icon", "exe-icon":
+	case "window-icon":
 		// Icono de una ventana sin icono en el tema (lo usa el shell): imprime su ruta.
-		// exe-icon es el nombre anterior, para el shell que aún no se actualizó.
 		return runWindowIcon(args[1:])
 	case "tray":
 		return runTray()
