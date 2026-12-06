@@ -101,14 +101,6 @@ PanelWindow {
         }
     }
 
-    // appId de Wayland está desde que se abre la ventana; class de Hyprland puede tardar.
-    function iconFor(toplevel) {
-        const appId = toplevel?.wayland?.appId || toplevel?.lastIpcObject?.class || ""
-        const entry = appId ? DesktopEntries.heuristicLookup(appId) : null
-        return Quickshell.iconPath(entry?.icon || appId.toLowerCase() || "application-x-executable",
-                                   "application-x-executable")
-    }
-
     function move(step) {
         if (windows.length > 0)
             selectedIndex = ((selectedIndex < 0 ? 0 : selectedIndex) + step + windows.length) % windows.length
@@ -327,7 +319,7 @@ PanelWindow {
                     visible: !capture.hasContent
                     sourceSize.width: 128
                     sourceSize.height: 128
-                    source: overview.iconFor(thumb.modelData)
+                    source: WindowIcons.forWindow(thumb.modelData) || Quickshell.iconPath("application-x-executable")
                 }
                 ScreencopyView {
                     id: capture
@@ -371,7 +363,7 @@ PanelWindow {
                     height: 16
                     sourceSize.width: 32
                     sourceSize.height: 32
-                    source: overview.iconFor(thumb.modelData)
+                    source: WindowIcons.forWindow(thumb.modelData) || Quickshell.iconPath("application-x-executable")
                 }
                 Text {
                     id: label

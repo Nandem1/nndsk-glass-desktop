@@ -91,15 +91,6 @@ PanelWindow {
         visible = false
     }
 
-    // appId de Wayland está desde que se abre la ventana; class de Hyprland puede tardar.
-    function iconFor(toplevel) {
-        const appId = toplevel?.wayland?.appId || toplevel?.lastIpcObject?.class || ""
-        const entry = appId ? DesktopEntries.heuristicLookup(appId) : null
-        const name = entry?.icon || appId.toLowerCase()
-        return name ? Quickshell.iconPath(name, "application-x-executable")
-                    : Quickshell.iconPath("application-x-executable")
-    }
-
     visible: false
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
@@ -181,7 +172,7 @@ PanelWindow {
                             sourceSize.width: 120
                             sourceSize.height: 120
                             fillMode: Image.PreserveAspectFit
-                            source: switcher.iconFor(item.modelData)
+                            source: WindowIcons.forWindow(item.modelData) || Quickshell.iconPath("application-x-executable")
                             asynchronous: true
                         }
                         TapHandler {

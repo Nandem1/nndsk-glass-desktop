@@ -161,27 +161,42 @@ func runUpdate() error {
 	return nil
 }
 
-// runExeIcon: nndsk exe-icon --pid N. Extrae el icono del .exe del proceso (un
-// programa de Wine) a ~/.cache/nndsk/exe-icons y escribe la ruta del PNG; sale
-// con error, sin escribir nada, si el programa no tiene icono.
-func runExeIcon(args []string) error {
-	flags := flag.NewFlagSet("exe-icon", flag.ContinueOnError)
-	pid := flags.Int("pid", 0, "proceso del programa de Wine")
+// runWindowIcon: nndsk window-icon --pid N. Busca el icono de la app de una
+// ventana sin icono en el tema (juegos de Steam, de Wine, dentro de gamescope…)
+// por su proceso y sus hijos, y escribe la ruta de la imagen; sale con error, sin
+// escribir nada, si no lo encuentra. Los iconos de los .exe van a
+// ~/.cache/nndsk/exe-icons.
+func runWindowIcon(args []string) error {
+	flags := flag.NewFlagSet("window-icon", flag.ContinueOnError)
+	pid := flags.Int("pid", 0, "proceso de la ventana")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
 	if *pid <= 0 {
-		return errors.New("uso: nndsk exe-icon --pid N")
+		return errors.New("uso: nndsk window-icon --pid N")
 	}
-	cache := os.Getenv("XDG_CACHE_HOME")
-	if cache == "" {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return err
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return err
+	}
+	xdg := func(name, fallback string) string {
+		if value := os.Getenv(name); value != "" {
+			return value
 		}
-		cache = filepath.Join(home, ".cache")
+		return fallback
 	}
-	path, err := exeicon.ForProcess(*pid, filepath.Join(cache, "nndsk/exe-icons"))
+	dataDirs := []string{xdg("XDG_DATA_HOME", filepath.Join(home, ".local/share"))}
+	dataDirs = append(dataDirs, filepath.SplitList(xdg("XDG_DATA_DIRS", "/usr/local/share:/usr/share"))...)
+	path, err := exeicon.ForWindow(*pid, exeicon.Sources{
+		Proc:     "/proc",
+		DataDirs: dataDirs,
+		SteamDirs: []string{
+			filepath.Join(dataDirs[0], "Steam"),
+			filepath.Join(home, ".steam/steam"),
+			filepath.Join(home, ".var/app/com.valvesoftware.Steam/.local/share/Steam"),
+		},
+		Cache: filepath.Join(xdg("XDG_CACHE_HOME", filepath.Join(home, ".cache")), "nndsk/exe-icons"),
+	})
 	if err != nil {
 		return err
 	}
@@ -203,9 +218,10 @@ func run() error {
 		return nil
 	case "update":
 		return runUpdate()
-	case "exe-icon":
-		// Icono de un programa de Wine (lo usa el Dock): imprime la ruta del PNG.
-		return runExeIcon(args[1:])
+	case "window-icon", "exe-icon":
+		// Icono de una ventana sin icono en el tema (lo usa el shell): imprime su ruta.
+		// exe-icon es el nombre anterior, para el shell que aún no se actualizó.
+		return runWindowIcon(args[1:])
 	case "tray":
 		return runTray()
 	}

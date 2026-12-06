@@ -26,53 +26,9 @@ Scope {
         }
     }
 
-    // Iconos que Wine no instala en el tema: se sacan del .exe.
-    ExeIcons { id: exeIcons }
-
     // Rebote de los iconos mientras se abre su app (compartido por todos los monitores).
     readonly property DockBounce bounce: DockBounce { height: model.palette.dockIconSize * 0.55 }
     onAppsChanged: bounce.update(apps)
-
-    function appIdOf(toplevel) {
-        return toplevel?.wayland?.appId || toplevel?.lastIpcObject?.class || ""
-    }
-
-    function entryFor(appId) {
-        return appId ? (DesktopEntries.byId(appId) ?? DesktopEntries.heuristicLookup(appId)) : null
-    }
-
-    function iconFor(entry, appId) {
-        // Los juegos de Steam no tienen .desktop, pero Steam instala steam_icon_<id>.
-        const game = /^steam_app_(\d+)$/.exec(appId)
-        const name = entry?.icon || (game ? "steam_icon_" + game[1] : appId.toLowerCase())
-        // Vacío si el tema no tiene ese icono: el Dock dibuja entonces un icono de
-        // letra legible, en lugar del genérico gris de «application-x-executable».
-        return name ? Quickshell.iconPath(name, true) : ""
-    }
-
-    // Icono del .exe de un programa de Wine, por los procesos de sus ventanas (el de
-    // menor PID que tenga icono: estable aunque cambie la ventana activa). El PID está
-    // en lastIpcObject, que Hyprland solo rellena al pedir una actualización: se pide
-    // una vez por ventana sin PID (otra vez no, para no entrar en bucle).
-    property var refreshedWindows: ({})
-    function wineIcon(key, group) {
-        const pids = []
-        let missing = false
-        for (const toplevel of group?.windows ?? []) {
-            const pid = toplevel.lastIpcObject?.pid ?? 0
-            if (pid > 0) {
-                if (!pids.includes(pid))
-                    pids.push(pid)
-            } else if (!refreshedWindows[toplevel.address]) {
-                refreshedWindows[toplevel.address] = true
-                missing = true
-            }
-        }
-        if (missing)
-            Qt.callLater(Hyprland.refreshToplevels)
-        pids.sort((a, b) => a - b)
-        return pids.length > 0 ? exeIcons.lookup(pids) : ""
-    }
 
     // Apps del Dock: ancladas en su orden y, después, las abiertas sin anclar.
     readonly property var apps: {
@@ -84,8 +40,8 @@ Scope {
         for (const toplevel of Hyprland.toplevels.values) {
             if (!toplevel.workspace)
                 continue
-            const appId = appIdOf(toplevel)
-            const entry = entryFor(appId)
+            const appId = WindowIcons.appIdOf(toplevel)
+            const entry = WindowIcons.entryFor(appId)
             const key = entry?.id ?? appId
             if (!key)
                 continue
@@ -107,7 +63,9 @@ Scope {
                 key: key,
                 entry: entry,
                 name: entry?.name || windows[0]?.title || key,
-                icon: iconFor(entry, group?.appId ?? key) || wineIcon(key, group),
+                // Vacío si no se encuentra: el Dock dibuja entonces un icono de letra
+                // legible, en lugar del genérico gris de «application-x-executable».
+                icon: WindowIcons.forApp(group?.appId ?? key, entry, windows),
                 windows: windows,
                 pinned: pinnedApp,
                 active: windows.some(toplevel => toplevel.activated)

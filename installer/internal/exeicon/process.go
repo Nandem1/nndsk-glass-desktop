@@ -8,16 +8,18 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 )
 
 var windowsPath = regexp.MustCompile(`^[A-Za-z]:\\`)
 
-// ForProcess devuelve la ruta de un PNG con el icono del programa de Wine que
+// forProcess devuelve la ruta de un PNG con el icono del programa de Wine que
 // corre en el proceso pid, extraído de su .exe y guardado en cacheDir (también se
-// recuerda que no tiene icono, para no reintentarlo en cada ventana).
-func ForProcess(pid int, cacheDir string) (string, error) {
-	cmdline, err := os.ReadFile(fmt.Sprintf("/proc/%d/cmdline", pid))
+// recuerda que no tiene icono, para no reintentarlo en cada ventana). Los programas
+// del propio Wine (C:\windows\…) no cuentan: su icono no es el de la app.
+func forProcess(proc string, pid int, cacheDir string) (string, error) {
+	cmdline, err := os.ReadFile(filepath.Join(proc, strconv.Itoa(pid), "cmdline"))
 	if err != nil {
 		return "", err
 	}
@@ -31,16 +33,10 @@ func ForProcess(pid int, cacheDir string) (string, error) {
 	if program == "" {
 		return "", errors.New("no es un programa de Windows")
 	}
-	environ, err := os.ReadFile(fmt.Sprintf("/proc/%d/environ", pid))
-	if err != nil {
-		return "", err
+	if strings.HasPrefix(strings.ToLower(program), `c:\windows\`) {
+		return "", errors.New("es un programa de Wine")
 	}
-	prefix := ""
-	for _, entry := range strings.Split(string(environ), "\x00") {
-		if value, found := strings.CutPrefix(entry, "WINEPREFIX="); found {
-			prefix = value
-		}
-	}
+	prefix := environment(proc, pid)["WINEPREFIX"]
 	if prefix == "" {
 		return "", errors.New("sin prefijo de Wine")
 	}
