@@ -1,7 +1,6 @@
 pragma Singleton
 import QtQuick
 import Quickshell
-import Quickshell.Hyprland
 import Quickshell.Io
 
 // El icono de una ventana, el mismo en el Dock, la vista de ventanas y el selector.
@@ -9,7 +8,7 @@ import Quickshell.Io
 // app son: juegos dentro de gamescope, programas de Wine, juegos de Steam sin acceso
 // directo. Para esas, `nndsk window-icon` mira el proceso de la ventana y sus hijos
 // (Steam, el .exe…) y escribe la ruta de la imagen. Se consulta de una en una y en
-// segundo plano, y el resultado (o su ausencia) se recuerda por PID.
+// segundo plano, y el resultado (o su ausencia) se recuerda por ventana.
 Singleton {
     id: icons
 
@@ -36,37 +35,23 @@ Singleton {
         return forApp(appId, entryFor(appId), [toplevel])
     }
 
-    // PID → ruta de la imagen, o "" si no tiene. Se reemplaza entero en cada
-    // resultado para que lo que depende de él se recalcule.
-    property var byPid: ({})
+    // Dirección de la ventana → ruta de la imagen, o "" si no tiene. Se reemplaza
+    // entero en cada resultado para que lo que depende de él se recalcule.
+    property var byWindow: ({})
     property var queue: []
     property var asked: ({})
-    property var refreshedWindows: ({})
 
-    // Por los procesos de las ventanas, de menor a mayor PID: el primero que tenga
-    // icono (estable aunque cambie la ventana activa). El PID está en lastIpcObject,
-    // que Hyprland solo rellena al pedir una actualización: se pide una vez por
-    // ventana sin PID (otra vez no, para no entrar en bucle).
+    // Por la dirección de cada ventana, que existe desde que se abre (el PID no:
+    // Quickshell solo lo rellena si se le pide una actualización, y descarta la
+    // petición si ya hay otra en curso; el binario se lo pregunta a Hyprland). Se
+    // recorren en orden de dirección para que el resultado no cambie con la ventana
+    // activa; gana la primera que tenga icono.
     function fromProcesses(windows) {
-        const pids = []
-        let missing = false
-        for (const toplevel of windows ?? []) {
-            const pid = toplevel?.lastIpcObject?.pid ?? 0
-            if (pid > 0) {
-                if (!pids.includes(pid))
-                    pids.push(pid)
-            } else if (toplevel && !refreshedWindows[toplevel.address]) {
-                refreshedWindows[toplevel.address] = true
-                missing = true
-            }
-        }
-        if (missing)
-            Qt.callLater(Hyprland.refreshToplevels)
-        pids.sort((a, b) => a - b)
-        for (const pid of pids) {
-            const known = byPid[pid]
+        const addresses = (windows ?? []).map(toplevel => toplevel?.address ?? "").filter(address => address !== "").sort()
+        for (const address of addresses) {
+            const known = byWindow[address]
             if (known === undefined) {
-                request(pid)
+                request(address)
                 return ""
             }
             if (known !== "")
@@ -75,30 +60,30 @@ Singleton {
         return ""
     }
 
-    function request(pid) {
-        if (asked[pid])
+    function request(address) {
+        if (asked[address])
             return
-        asked[pid] = true
-        queue.push(pid)
+        asked[address] = true
+        queue.push(address)
         Qt.callLater(next)
     }
 
     function next() {
         if (resolver.running || queue.length === 0)
             return
-        resolver.pid = queue.shift()
-        resolver.command = ["nndsk", "window-icon", "--pid", String(resolver.pid)]
+        resolver.address = queue.shift()
+        resolver.command = ["nndsk", "window-icon", "--address", resolver.address]
         resolver.running = true
     }
 
     Process {
         id: resolver
-        property int pid: 0
+        property string address: ""
         stdout: StdioCollector {
             onStreamFinished: {
-                const copy = Object.assign({}, icons.byPid)
-                copy[resolver.pid] = text.trim()
-                icons.byPid = copy
+                const copy = Object.assign({}, icons.byWindow)
+                copy[resolver.address] = text.trim()
+                icons.byWindow = copy
             }
         }
         onExited: icons.next()
