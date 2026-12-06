@@ -15,12 +15,18 @@ equipo en archivos, capturas o commits.
 
 ```bash
 cd installer && gofmt -l . && go vet ./... && staticcheck ./... && go test -race ./...
+grep -rlE --exclude-dir=.git '^#!/(usr/)?bin/(env )?(ba)?sh' . | xargs shellcheck --severity=warning
 tests/rehearse-install      # instalador: aplica, corta, restaura (necesita Hyprland)
 tests/shell-load            # carga el shell entero: detecta imports que faltan
 tests/outside-close; tests/calendar; tests/dock-lens; tests/dock-bounce; tests/window-icons
 tests/apps; tests/recent-windows; tests/window-placements
 tests/greeter-session; tests/hyprglass-loader; tests/pacman-hook; tests/lock-command
 ```
+
+La CI pasa `shellcheck` a todo script y falla con un aviso. En este equipo no están
+`shellcheck` ni `staticcheck`, y faltar no es pasar: sin sudo,
+`python3 -m venv /tmp/sc && /tmp/sc/bin/pip install shellcheck-py` (y `PATH=/tmp/sc/bin:$PATH`),
+y `go run honnef.co/go/tools/cmd/staticcheck@latest ./...`. v1.44 falló en la CI por esto.
 
 ## Reglas
 

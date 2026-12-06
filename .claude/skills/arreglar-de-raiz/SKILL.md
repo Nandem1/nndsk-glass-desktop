@@ -66,6 +66,9 @@ al otro). Audita: lista cada pieza, qué compensa y con qué choca, y propone
   escribe en disco se comprueba desde bash al terminar: un `FileView` de la prueba
   no relee a tiempo.
 - Una prueba que mide mal (un contador que siempre da 0) no vale: arréglala antes.
+- Pasa a los scripts nuevos el `shellcheck` de la CI antes del commit. Un `$work` que
+  define un archivo incluido con `.` no lo ve: `# shellcheck disable=SC2154` con el
+  motivo, y una asignación vacía se escribe `VAR=''`.
 
 ## Al informar
 

@@ -5,7 +5,9 @@ description: Pasos para publicar una versión v* de nndsk. Úsala cuando haya qu
 
 # Publicar una versión
 
-1. Árbol limpio y pruebas de `CLAUDE.md` en verde, incluida `tests/rehearse-install`.
+1. Árbol limpio y pruebas de `CLAUDE.md` en verde, incluidas `tests/rehearse-install`,
+   `shellcheck` y `staticcheck`. Si una herramienta no está, instálala como dice
+   `CLAUDE.md`; no la des por pasada (v1.44 falló en la CI por `shellcheck`).
 2. Revisa `git diff` buscando datos personales: correo, IP, nombre del equipo, rutas
    `/home/<usuario>`. También en las capturas.
 3. Commit con la dirección `noreply` de GitHub, nunca con un correo real.
