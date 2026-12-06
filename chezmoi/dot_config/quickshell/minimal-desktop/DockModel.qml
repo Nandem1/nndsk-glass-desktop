@@ -15,17 +15,6 @@ Scope {
     readonly property string stateFile: (Quickshell.env("XDG_STATE_HOME")
                                          || (Quickshell.env("HOME") + "/.local/state")) + "/nndsk/dock.json"
 
-    // Ventanas recientes primero, para enfocar la última usada de cada app.
-    property var recent: []
-    Connections {
-        target: Hyprland
-        function onActiveToplevelChanged() {
-            const address = Hyprland.activeToplevel?.address
-            if (address)
-                model.recent = [address, ...model.recent.filter(candidate => candidate !== address)].slice(0, 200)
-        }
-    }
-
     // Rebote de los iconos mientras se abre su app (compartido por todos los monitores).
     readonly property DockBounce bounce: DockBounce { height: model.palette.dockIconSize * 0.55 }
     onAppsChanged: bounce.update(apps)
@@ -51,14 +40,10 @@ Scope {
             }
             groups[key].windows.push(toplevel)
         }
-        const rank = toplevel => {
-            const index = recent.indexOf(toplevel.address)
-            return index < 0 ? recent.length : index
-        }
         const describe = (key, pinnedApp) => {
             const group = groups[key]
             const entry = group?.entry ?? DesktopEntries.byId(key)
-            const windows = (group?.windows ?? []).slice().sort((first, second) => rank(first) - rank(second))
+            const windows = (group?.windows ?? []).slice().sort((first, second) => RecentWindows.rank(first) - RecentWindows.rank(second))
             return {
                 key: key,
                 entry: entry,
@@ -83,13 +68,7 @@ Scope {
         if (!app?.entry)
             return
         bounce.start(app.key, apps)
-        const id = app.entry.id + ".desktop" + (action ? ":" + action.id : "")
-        if (Quickshell.env("UWSM_FINALIZE_VARNAMES"))
-            Quickshell.execDetached(["uwsm", "app", "--", id])
-        else if (action)
-            action.execute()
-        else
-            app.entry.execute()
+        Apps.launch(app.entry, action)
     }
 
     function focusWindow(toplevel) {
@@ -132,10 +111,9 @@ Scope {
         save()
     }
 
-    // Crea la carpeta y escribe en un solo paso; el JSON va como argumento, no como código.
+    // FileView escribe de forma atómica y crea la carpeta si falta.
     function save() {
-        Quickshell.execDetached(["sh", "-c", "mkdir -p \"$(dirname \"$1\")\" && printf '%s\\n' \"$2\" > \"$1.tmp\" && mv \"$1.tmp\" \"$1\"",
-                                 "nndsk-dock", stateFile, JSON.stringify({ pinned: pinned }, null, 2)])
+        store.setText(JSON.stringify({ pinned: pinned }, null, 2) + "\n")
     }
 
     FileView {

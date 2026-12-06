@@ -1,0 +1,52 @@
+#!/bin/bash
+# Prueba WindowPlacements.qml: la posición y el tamaño de las ventanas que usa la
+# vista de ventanas, pedidos a Hyprland al abrirla. Antes se leían de lastIpcObject
+# justo después de pedir su actualización, que llega más tarde: al abrir, la vista
+# ordenaba con los datos de antes, o sin datos en las ventanas nuevas (medido).
+. "$(dirname "$0")/lib/headless-quickshell"
+
+# hyprctl simulado: si existe ~/falla, falla; si no, dos ventanas.
+cat > "$work/bin/hyprctl" <<'SH'
+#!/bin/sh
+[ -e "$HOME/falla" ] && exit 1
+[ "$*" = "-j clients" ] || exit 2
+echo '[{"address":"0x55aa01","at":[966,21],"size":[933,1038]},{"address":"0x55aa02","at":[21,21],"size":[933,1038]}]'
+SH
+chmod +x "$work/bin/hyprctl"
+
+cat > "$work/shell/shell.qml" <<'QML'
+import QtQuick
+import Quickshell
+
+ShellRoot {
+    id: test
+    property int failures: 0
+    property int step: 0
+    function check(name, ok, detail) {
+        if (ok) console.log("ok   " + name)
+        else { console.log("FALLA " + name + ": " + JSON.stringify(detail)); failures++ }
+    }
+    WindowPlacements { id: placements }
+
+    Component.onCompleted: placements.fetch(() => {
+        test.check("posición y tamaño por dirección, sin 0x",
+                   JSON.stringify(placements.of({ address: "55aa01" })) === JSON.stringify({ at: [966, 21], size: [933, 1038] }),
+                   placements.of({ address: "55aa01" }))
+        test.check("una ventana que Hyprland no listó, sin datos", placements.of({ address: "otra" }) === null, placements.of({ address: "otra" }))
+        // Si hyprctl falla, la vista se abre igual (sin datos).
+        Quickshell.execDetached(["touch", Quickshell.env("HOME") + "/falla"])
+        retry.start()
+    })
+    Timer {
+        id: retry
+        interval: 300
+        onTriggered: placements.fetch(() => {
+            test.check("si hyprctl falla, se abre igual, sin datos", placements.of({ address: "55aa01" }) === null, placements.of({ address: "55aa01" }))
+            console.log(test.failures === 0 ? "window-placements: todo correcto" : "window-placements: " + test.failures + " fallos")
+            Qt.quit()
+        })
+    }
+}
+QML
+
+headless_quickshell window-placements WindowPlacements.qml

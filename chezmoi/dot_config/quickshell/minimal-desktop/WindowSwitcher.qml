@@ -13,8 +13,6 @@ PanelWindow {
 
     required property Theme palette
     property var windows: []
-    // Direcciones por uso reciente, la activa primero. Se mantiene al cambiar el foco.
-    property var recent: []
     property int selectedIndex: 0
     readonly property int cell: 92
 
@@ -27,14 +25,10 @@ PanelWindow {
             move(step)
             return
         }
-        // Las ventanas sin historial (abiertas antes que el shell) van al final.
-        const rank = toplevel => {
-            const index = recent.indexOf(toplevel.address)
-            return index < 0 ? recent.length + (toplevel.lastIpcObject?.focusHistoryID ?? 0) : index
-        }
+        // Por uso reciente, la activa primero (RecentWindows, el mismo orden que el Dock).
         const list = Hyprland.toplevels.values
             .filter(toplevel => toplevel.workspace !== null)
-            .sort((first, second) => rank(first) - rank(second))
+            .sort((first, second) => RecentWindows.rank(first) - RecentWindows.rank(second))
         if (list.length === 0)
             return
         windows = list
@@ -42,15 +36,6 @@ PanelWindow {
         screen = FocusedScreen.find()
         visible = true
         strip.forceActiveFocus()
-    }
-
-    Connections {
-        target: Hyprland
-        function onActiveToplevelChanged() {
-            const address = Hyprland.activeToplevel?.address
-            if (address)
-                switcher.recent = [address, ...switcher.recent.filter(candidate => candidate !== address)].slice(0, 200)
-        }
     }
 
     function move(step) {

@@ -5,13 +5,7 @@
 # (su objeto) y no por dirección: una ventana nueva no hereda el de otra, tampoco si
 # la consulta de la anterior seguía en curso. Cada ventana se consulta una vez, y
 # solo con escritorio: antes, Quickshell puede haberla creado sin que Hyprland la liste.
-set -u
-repo=$(cd "$(dirname "$0")/.." && pwd)
-command -v quickshell >/dev/null || { echo "window-icons: falta quickshell"; exit 2; }
-work=$(mktemp -d /tmp/qwi.XXXX)   # corto: un socket admite 108 bytes de ruta
-trap 'rm -rf "$work"' EXIT
-mkdir -p "$work/shell" "$work/bin"
-cp "$repo/chezmoi/dot_config/quickshell/minimal-desktop/WindowIcons.qml" "$work/shell/"
+. "$(dirname "$0")/lib/headless-quickshell"
 
 # nndsk simulado: anota cada consulta y responde /iconos/<dirección>-<n>.png, con n
 # el número de consulta de esa dirección; la primera de «a1» no tiene icono y la
@@ -86,10 +80,5 @@ ShellRoot {
 }
 QML
 
-unset WAYLAND_DISPLAY DISPLAY HYPRLAND_INSTANCE_SIGNATURE
-export HOME=$work XDG_RUNTIME_DIR=$work XDG_CACHE_HOME=$work/cache XDG_STATE_HOME=$work/state \
-    XDG_CONFIG_HOME=$work/config QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QS_NO_RELOAD_POPUP=1 \
-    PATH="$work/bin:$PATH" CALLS="$work/calls"
-output=$(timeout 20 dbus-run-session -- quickshell --path "$work/shell" 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | grep -E 'ok   |FALLA|window-icons:|ERROR|TypeError|ReferenceError' | sed 's/^ *[A-Z]* *qml: //')
-echo "$output"
-echo "$output" | grep -qx "window-icons: todo correcto"
+export CALLS="$work/calls"
+headless_quickshell window-icons WindowIcons.qml

@@ -44,14 +44,17 @@ PanelWindow {
         const destination = requestedScreen ?? FocusedScreen.find()
         if (!destination)
             return
-        Hyprland.refreshToplevels()
         Hyprland.refreshWorkspaces()
-        wallpaper = currentWallpaper.read()
-        screen = destination
-        monitor = Hyprland.monitorFor(destination)
-        show(monitor?.activeWorkspace ?? null)
-        visible = true
-        keys.forceActiveFocus()
+        // Se muestra cuando llegan las posiciones de las ventanas: con las de antes,
+        // el orden y las miniaturas salían de donde ya no estaban.
+        placements.fetch(() => {
+            wallpaper = currentWallpaper.read()
+            screen = destination
+            monitor = Hyprland.monitorFor(destination)
+            show(monitor?.activeWorkspace ?? null)
+            visible = true
+            keys.forceActiveFocus()
+        })
     }
 
     // Muestra las ventanas de un escritorio, de arriba abajo y de izquierda a
@@ -90,9 +93,9 @@ PanelWindow {
 
     // Rectángulo actual de la ventana, relativo a esta capa (bajo la barra).
     function geometry(toplevel) {
-        const ipc = toplevel?.lastIpcObject ?? {}
-        const at = ipc.at ?? [0, 0]
-        const size = ipc.size ?? [800, 600]
+        const placed = placements.of(toplevel)
+        const at = placed?.at ?? [0, 0]
+        const size = placed?.size ?? [800, 600]
         return {
             x: at[0] - (monitor?.x ?? 0),
             y: at[1] - (monitor?.y ?? 0) - palette.barHeight,
@@ -111,6 +114,7 @@ PanelWindow {
         gap: 32
     }
     CurrentWallpaper { id: currentWallpaper }
+    WindowPlacements { id: placements }
 
     Timer {
         id: settle

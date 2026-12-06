@@ -1,0 +1,89 @@
+#!/bin/bash
+# Prueba Apps.qml, el único sitio que lanza apps y órdenes (Dock, Spotlight, la
+# vista de apps y la vista previa de capturas): con uwsm, cada una en su unidad
+# (`uwsm app --`); sin uwsm, directamente. Toda app lanzada cuenta en Recientes,
+# venga de donde venga, y Recientes se guarda en disco.
+. "$(dirname "$0")/lib/headless-quickshell"
+
+# uwsm y xdg-open simulados: anotan cómo se los llamó.
+for tool in uwsm xdg-open; do
+    printf '#!/bin/sh\necho "%s $*" >> "%s/calls"\n' "$tool" "$work" > "$work/bin/$tool"
+    chmod +x "$work/bin/$tool"
+done
+
+cat > "$work/shell/shell.qml" <<'QML'
+import QtQuick
+import Quickshell
+
+ShellRoot {
+    id: test
+    property int failures: 0
+    property int step: 0
+    property var executed: []
+    readonly property bool uwsm: Quickshell.env("PRUEBA_UWSM") === "1"
+    function check(name, ok, detail) {
+        if (ok) console.log("ok   " + name)
+        else { console.log("FALLA " + name + ": " + JSON.stringify(detail)); failures++ }
+    }
+    // Entradas de mentira: anotan si se ejecutaron directamente.
+    function entry(id) {
+        return { id: id, execute: () => test.executed = test.executed.concat(id) }
+    }
+    readonly property var action: ({ id: "new-window", execute: () => test.executed = test.executed.concat("accion") })
+
+    Timer {
+        interval: 600; running: true; repeat: true
+        onTriggered: {
+            test.step++
+            if (test.step === 1) {
+                Apps.launch(test.entry("org.gnome.Nautilus"))
+                Apps.launch(test.entry("zen"), test.action)
+                Apps.launch(test.entry("org.gnome.Nautilus"))
+                Apps.run(["xdg-open", "/ruta/con espacio.png"])
+                Apps.launch(null)
+            } else if (test.step === 2) {
+                // Lo que se lanzó por uwsm o xdg-open lo comprueba el script, en disco.
+                if (test.uwsm)
+                    test.check("con uwsm, nada se ejecuta directamente", test.executed.length === 0, test.executed)
+                else {
+                    test.check("sin uwsm, la app directamente",
+                               test.executed.filter(id => id === "org.gnome.Nautilus").length === 2, test.executed)
+                    test.check("sin uwsm, la acción directamente", test.executed.includes("accion"), test.executed)
+                }
+                test.check("Recientes: la última primero y sin repetir",
+                           JSON.stringify(Apps.recent) === JSON.stringify(["org.gnome.Nautilus", "zen"]), Apps.recent)
+                console.log(test.failures === 0 ? "apps: todo correcto" : "apps: " + test.failures + " fallos")
+                Qt.quit()
+            }
+        }
+    }
+}
+QML
+
+# Lo que quedó en disco: las órdenes lanzadas y Recientes.
+on_disk() {
+    local expected=$1 line
+    shift
+    for line in "$@"; do
+        if grep -qxF -- "$line" "$work/calls" 2>/dev/null; then echo "ok   lanzado: $line"
+        else echo "FALLA no se lanzó: $line"; cat "$work/calls" 2>/dev/null; return 1; fi
+    done
+    if [ "$(jq -c .recent "$work/state/nndsk/recent-apps.json" 2>/dev/null)" = "$expected" ]; then
+        echo "ok   Recientes se guarda en disco"
+    else
+        echo "FALLA Recientes en disco: $(cat "$work/state/nndsk/recent-apps.json" 2>&1)"; return 1
+    fi
+}
+
+status=0
+recent='["org.gnome.Nautilus","zen"]'
+echo "--- con uwsm"
+UWSM_FINALIZE_VARNAMES=WAYLAND_DISPLAY PRUEBA_UWSM=1 headless_quickshell apps Apps.qml || status=1
+on_disk "$recent" "uwsm app -- org.gnome.Nautilus.desktop" "uwsm app -- zen.desktop:new-window" \
+    "uwsm app -- xdg-open /ruta/con espacio.png" || status=1
+rm -f "$work/calls"; rm -rf "$work/state"
+echo "--- sin uwsm"
+UWSM_FINALIZE_VARNAMES= PRUEBA_UWSM=0 headless_quickshell apps Apps.qml || status=1
+on_disk "$recent" "xdg-open /ruta/con espacio.png" || status=1
+grep -q '^uwsm' "$work/calls" && { echo "FALLA sin uwsm se usó uwsm"; status=1; }
+exit $status

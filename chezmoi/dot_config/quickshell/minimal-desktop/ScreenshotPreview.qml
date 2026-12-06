@@ -34,10 +34,7 @@ PanelWindow {
     }
 
     function open() {
-        if (Quickshell.env("UWSM_FINALIZE_VARNAMES"))
-            Quickshell.execDetached(["uwsm", "app", "--", "xdg-open", path])
-        else
-            Quickshell.execDetached(["xdg-open", path])
+        Apps.run(["xdg-open", path])
         hide()
     }
 

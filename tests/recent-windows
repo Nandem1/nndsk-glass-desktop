@@ -1,0 +1,47 @@
+#!/bin/bash
+# Prueba RecentWindows.qml, el orden de uso de las ventanas que comparten el Dock
+# (qué ventana enfoca su clic) y Alt+Tab. Se guarda por ventana (su objeto) y no por
+# dirección: Hyprland da a una ventana nueva la dirección de la que se acaba de
+# cerrar, y con la dirección como clave la nueva heredaba su puesto.
+. "$(dirname "$0")/lib/headless-quickshell"
+
+cat > "$work/shell/shell.qml" <<'QML'
+import QtQuick
+import Quickshell
+
+ShellRoot {
+    id: test
+    property int failures: 0
+    function check(name, ok, detail) {
+        if (ok) console.log("ok   " + name)
+        else { console.log("FALLA " + name + ": " + JSON.stringify(detail)); failures++ }
+    }
+    Component.onCompleted: {
+        const a = { address: "x" }, b = { address: "y" }, d = { address: "z" }
+        RecentWindows.focused(a)
+        RecentWindows.focused(b)
+        RecentWindows.focused(d)
+        RecentWindows.focused(b)
+        test.check("la última enfocada primero",
+                   [b, d, a].map(w => RecentWindows.rank(w)).join() === "0,1,2", [b, d, a].map(w => RecentWindows.rank(w)))
+        // Una ventana nueva en la dirección de «a», que sigue abierta en otro sitio
+        // de la lista o se acaba de cerrar: no hereda su puesto.
+        const nueva = { address: "x" }
+        test.check("una ventana nueva no hereda el puesto de otra con su dirección",
+                   RecentWindows.rank(nueva) === 3, RecentWindows.rank(nueva))
+        RecentWindows.closed(d)
+        test.check("una ventana cerrada sale de la lista",
+                   RecentWindows.rank(b) === 0 && RecentWindows.rank(a) === 1 && RecentWindows.order.length === 2,
+                   RecentWindows.order.map(w => w.address))
+        // Sin historial (abiertas antes que el shell): al final, por el orden de Hyprland.
+        const vieja = { address: "w", lastIpcObject: { focusHistoryID: 4 } }
+        test.check("sin historial, al final en el orden de Hyprland", RecentWindows.rank(vieja) === 2 + 4, RecentWindows.rank(vieja))
+        RecentWindows.focused(null)
+        test.check("enfocar nada no cambia el orden", RecentWindows.order.length === 2, RecentWindows.order.length)
+        console.log(test.failures === 0 ? "recent-windows: todo correcto" : "recent-windows: " + test.failures + " fallos")
+        Qt.quit()
+    }
+}
+QML
+
+headless_quickshell recent-windows RecentWindows.qml

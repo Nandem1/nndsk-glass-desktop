@@ -1,0 +1,27 @@
+# Uso: . tests/lib/headless-quickshell; luego headless_quickshell NOMBRE ARCHIVO.qml...
+# Arranca un Quickshell sin pantalla ni Hyprland, aislado (HOME, XDG_* y D-Bus
+# propios), con los archivos del shell indicados y el shell.qml de la prueba en
+# $work/shell. La prueba escribe «ok   …» o «FALLA …» y termina con
+# «NOMBRE: todo correcto». $work/bin va primero en PATH, para programas simulados.
+set -u
+repo=$(cd "$(dirname "$0")/.." && pwd)
+command -v quickshell >/dev/null || { echo "falta quickshell"; exit 2; }
+work=$(mktemp -d /tmp/qhl.XXXX)   # corto: un socket admite 108 bytes de ruta
+trap 'rm -rf "$work"' EXIT
+mkdir -p "$work/shell" "$work/bin"
+
+headless_quickshell() {
+    local name=$1 file output
+    shift
+    for file in "$@"; do
+        cp "$repo/chezmoi/dot_config/quickshell/minimal-desktop/$file" "$work/shell/"
+    done
+    output=$(env -u WAYLAND_DISPLAY -u DISPLAY -u HYPRLAND_INSTANCE_SIGNATURE \
+        HOME="$work" XDG_RUNTIME_DIR="$work" XDG_CACHE_HOME="$work/cache" XDG_STATE_HOME="$work/state" \
+        XDG_CONFIG_HOME="$work/config" QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QS_NO_RELOAD_POPUP=1 \
+        PATH="$work/bin:$PATH" timeout 20 dbus-run-session -- quickshell --path "$work/shell" 2>&1 |
+        sed 's/\x1b\[[0-9;]*m//g' | grep -E 'ok   |FALLA|: todo correcto|: [0-9]+ fallos|ERROR|TypeError|ReferenceError|is not a type' |
+        sed 's/^ *[A-Z]* *qml: //')
+    echo "$output"
+    echo "$output" | grep -qx "$name: todo correcto"
+}

@@ -22,7 +22,7 @@ PanelWindow {
     readonly property bool browsing: search.text.trim() === "" && category === ""
     readonly property var apps: launcher.matching(search.text).filter(entry => inCategory(entry, category))
     // Las abiertas hace poco que siguen instaladas: una fila, solo sin filtro.
-    readonly property var recent: launcher.recent
+    readonly property var recent: Apps.recent
         .map(id => DesktopEntries.applications.values.find(entry => entry.id === id))
         .filter(Boolean).slice(0, columns)
 

@@ -47,6 +47,9 @@ jobs:
           tests/overview
           tests/shell-load
           tests/window-icons
+          tests/apps
+          tests/recent-windows
+          tests/window-placements
           tests/greeter-session
           tests/hyprglass-loader
           tests/lock-command
