@@ -1,4 +1,5 @@
 #!/bin/bash
+# shellcheck disable=SC2154  # $work lo define lib/headless-quickshell
 # Prueba RecentWindows.qml, el orden de uso de las ventanas que comparten el Dock
 # (qué ventana enfoca su clic) y Alt+Tab. Se guarda por ventana (su objeto) y no por
 # dirección: Hyprland da a una ventana nueva la dirección de la que se acaba de

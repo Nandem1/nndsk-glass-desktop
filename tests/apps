@@ -1,4 +1,5 @@
 #!/bin/bash
+# shellcheck disable=SC2154  # $work lo define lib/headless-quickshell
 # Prueba Apps.qml, el único sitio que lanza apps y órdenes (Dock, Spotlight, la
 # vista de apps y la vista previa de capturas): con uwsm, cada una en su unidad
 # (`uwsm app --`); sin uwsm, directamente. Toda app lanzada cuenta en Recientes,
@@ -83,7 +84,7 @@ on_disk "$recent" "uwsm app -- org.gnome.Nautilus.desktop" "uwsm app -- zen.desk
     "uwsm app -- xdg-open /ruta/con espacio.png" || status=1
 rm -f "$work/calls"; rm -rf "$work/state"
 echo "--- sin uwsm"
-UWSM_FINALIZE_VARNAMES= PRUEBA_UWSM=0 headless_quickshell apps Apps.qml || status=1
+UWSM_FINALIZE_VARNAMES='' PRUEBA_UWSM=0 headless_quickshell apps Apps.qml || status=1
 on_disk "$recent" "xdg-open /ruta/con espacio.png" || status=1
 grep -q '^uwsm' "$work/calls" && { echo "FALLA sin uwsm se usó uwsm"; status=1; }
 exit $status

@@ -1,4 +1,5 @@
 #!/bin/bash
+# shellcheck disable=SC2154  # $work lo define lib/headless-quickshell
 # Prueba WindowIcons.qml en un Quickshell sin pantalla ni Hyprland, con un nndsk
 # simulado. Hyprland reutiliza las direcciones de las ventanas cerradas (medido: la
 # ventana siguiente recibe la misma), así que el resultado se recuerda por ventana

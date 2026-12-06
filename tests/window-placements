@@ -1,4 +1,5 @@
 #!/bin/bash
+# shellcheck disable=SC2154  # $work lo define lib/headless-quickshell
 # Prueba WindowPlacements.qml: la posición y el tamaño de las ventanas que usa la
 # vista de ventanas, pedidos a Hyprland al abrirla. Antes se leían de lastIpcObject
 # justo después de pedir su actualización, que llega más tarde: al abrir, la vista
