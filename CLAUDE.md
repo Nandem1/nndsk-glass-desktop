@@ -55,5 +55,5 @@ todo lo que corre como root.
   arriesgado, pide antes de publicar un REVIEW independiente de la skill.
 - No des por probado ni publicado lo que no comprobaste.
 
-Antes de tocar QML o Lua, lee la skill `cambiar-shell`. Antes de abrir un Hyprland
+Antes de arreglar un fallo que ya se intentó arreglar, de guardar estado sobre ventanas o procesos, o al auditar, lee la skill `arreglar-de-raiz`. Antes de tocar QML o Lua, lee la skill `cambiar-shell`. Antes de abrir un Hyprland
 anidado, `prueba-anidada`. Antes de etiquetar una versión, `publicar`.

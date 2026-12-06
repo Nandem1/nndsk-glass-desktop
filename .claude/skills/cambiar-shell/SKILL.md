@@ -29,6 +29,11 @@ description: Reglas y errores ya cometidos al cambiar el shell (QML de Quickshel
 - **qmllint** no conoce los tipos `Hyprland*` con el Quickshell de Arch. Se excluyen solo del
   análisis estático.
 
+- **Estado por dirección de ventana:** Hyprland reutiliza la dirección de la ventana
+  cerrada en la siguiente. La clave es el objeto (skill `arreglar-de-raiz`).
+- **`lastIpcObject` justo después de `refreshToplevels()`:** aún trae los datos de
+  antes. Pide los datos con un final claro (`WindowPlacements`).
+
 ## Al terminar
 1. `tests/shell-load` y la prueba del componente.
 2. Si se ve, captura antes y después. Sin abrir ventanas: `QT_QPA_PLATFORM=offscreen
