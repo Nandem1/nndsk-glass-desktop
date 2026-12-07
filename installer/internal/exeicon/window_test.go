@@ -152,3 +152,40 @@ func TestWindowWithoutAnythingKnownHasNoIcon(t *testing.T) {
 		t.Errorf("SteamAppId=0 dio %q", got)
 	}
 }
+
+// Un juego con antitrampas (Fortnite con EAC) no deja leer su entorno: sin
+// WINEPREFIX. Su ruta en Z: no lo necesita (en Wine, Z: es /); en C:, sí.
+func TestWineProgramWithProtectedEnvironmentOnDriveZ(t *testing.T) {
+	root := t.TempDir()
+	exe := filepath.Join(root, "Games/Fortnite/Juego.exe")
+	if err := os.MkdirAll(filepath.Dir(exe), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(exe, []byte("no es un PE"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	windows := `Z:` + strings.ReplaceAll(strings.ToUpper(exe), "/", `\`)
+	proc := fakeProc(t, map[int]fakeProcess{
+		700: {parent: 1, cmdline: []string{windows, "-eglv2"}},
+		701: {parent: 1, cmdline: []string{`C:\Games\Otro.exe`}},
+	})
+	for _, pid := range []string{"700", "701"} {
+		if err := os.Remove(filepath.Join(proc, pid, "environ")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cache := filepath.Join(t.TempDir(), "cache")
+	// El .exe de prueba no es un PE: que lo intentara deja la marca de «sin icono».
+	if _, err := ForWindow(700, Sources{Proc: proc, Cache: cache}); err == nil {
+		t.Fatal("dio un icono de un .exe roto")
+	}
+	if markers, _ := filepath.Glob(filepath.Join(cache, "*.none")); len(markers) != 1 {
+		t.Errorf("con el entorno protegido no buscó el .exe de Z: (%v)", markers)
+	}
+	if _, err := ForWindow(701, Sources{Proc: proc, Cache: cache}); err == nil {
+		t.Error("tradujo una ruta de C: sin prefijo")
+	}
+	if markers, _ := filepath.Glob(filepath.Join(cache, "*.none")); len(markers) != 1 {
+		t.Errorf("intentó una ruta de C: sin prefijo (%v)", markers)
+	}
+}

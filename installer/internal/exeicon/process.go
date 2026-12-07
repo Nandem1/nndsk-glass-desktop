@@ -36,11 +36,9 @@ func forProcess(proc string, pid int, cacheDir string) (string, error) {
 	if strings.HasPrefix(strings.ToLower(program), `c:\windows\`) {
 		return "", errors.New("es un programa de Wine")
 	}
-	prefix := environment(proc, pid)["WINEPREFIX"]
-	if prefix == "" {
-		return "", errors.New("sin prefijo de Wine")
-	}
-	host, err := HostPath(prefix, program)
+	// Sin entorno legible (un juego con antitrampas, como Fortnite con EAC, no deja
+	// leerlo) no hay prefijo: HostPath solo traduce entonces las rutas de Z:.
+	host, err := HostPath(environment(proc, pid)["WINEPREFIX"], program)
 	if err != nil {
 		return "", err
 	}
@@ -55,7 +53,13 @@ func HostPath(prefix, windows string) (string, error) {
 	}
 	letter := strings.ToLower(windows[:1])
 	root := filepath.Join(prefix, "dosdevices", letter+":")
-	if target, err := filepath.EvalSymlinks(root); err == nil {
+	if prefix == "" {
+		// Sin prefijo, solo Z:, que en Wine y Proton es la raíz del sistema.
+		if letter != "z" {
+			return "", errors.New("sin prefijo de Wine")
+		}
+		root = "/"
+	} else if target, err := filepath.EvalSymlinks(root); err == nil {
 		root = target
 	} else if letter == "c" {
 		root = filepath.Join(prefix, "drive_c")
